@@ -1,0 +1,33 @@
+# NAS version of apps/web/nginx.conf. The official nginx image renders this
+# template at start-up, replacing ${CLOUDFLARED_IP} only.
+#
+# Client IP: requests arrive from cloudflared, so $remote_addr would be the
+# same for every visitor and they would all share one rate limit. Trust
+# CF-Connecting-IP only when the peer is our own cloudflared container;
+# from anyone else the header is ignored.
+set_real_ip_from ${CLOUDFLARED_IP};
+real_ip_header CF-Connecting-IP;
+real_ip_recursive off;
+
+server {
+ listen 80;
+ server_name _;
+ root /usr/share/nginx/html;
+ client_max_body_size 6m;
+ add_header X-Content-Type-Options nosniff;
+ add_header Referrer-Policy same-origin;
+ location /api/ {
+   proxy_pass http://api:8080;
+   proxy_set_header Host $http_host;
+   # $remote_addr is the real visitor here (see set_real_ip_from above).
+   # Overwrite anything the caller sent.
+   proxy_set_header X-Forwarded-For $remote_addr;
+   proxy_set_header X-Real-IP $remote_addr;
+ }
+ location = /index.html {
+   add_header Cache-Control "no-cache, must-revalidate";
+   add_header X-Content-Type-Options nosniff;
+   add_header Referrer-Policy same-origin;
+ }
+ location / { try_files $uri $uri/ /index.html; }
+}

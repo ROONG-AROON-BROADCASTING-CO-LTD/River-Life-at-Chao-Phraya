@@ -10,3 +10,6 @@ uploads/
 coverage/
 test-results/
 playwright-report/
+
+checklist.md
+notes.md

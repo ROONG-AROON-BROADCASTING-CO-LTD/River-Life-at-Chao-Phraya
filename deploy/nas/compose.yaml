@@ -1,0 +1,150 @@
+# River Life production stack for a Synology NAS (Container Manager).
+#
+# Public traffic path:  Cloudflare -> cloudflared -> web (nginx) -> api
+# Nothing publishes a host port. PostgreSQL and Redis are reachable only
+# from inside this project's networks. The NAS's existing PostgreSQL is
+# not used or touched.
+#
+# Images are built on a PC and loaded onto the NAS (see ship.sh), so
+# pull_policy: never stops Compose from trying to download them.
+
+name: riverlife
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  postgres:
+    image: postgres:17.6-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: riverlife
+      POSTGRES_USER: riverlife
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U riverlife -d riverlife"]
+      interval: 10s
+      start_period: 30s
+      retries: 10
+    logging: *logging
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    # Sessions and rate limits only: losing them logs staff out, nothing more.
+    command: redis-server --appendonly yes
+    volumes: [redis-data:/data]
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      retries: 10
+    logging: *logging
+
+  api:
+    image: riverlife-api:${RIVERLIFE_TAG:?Set RIVERLIFE_TAG in .env}
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      # Optional integrations; empty values keep them disabled.
+      OMISE_SECRET_KEY: ${OMISE_SECRET_KEY:-}
+      OMISE_PUBLIC_KEY: ${OMISE_PUBLIC_KEY:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      DATABASE_URL: postgres://riverlife:${POSTGRES_PASSWORD}@postgres:5432/riverlife?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+      UPLOAD_DIR: /data/uploads
+      COOKIE_SECURE: "true"
+      DEMO_MODE: ${DEMO_MODE:-true}
+      WEB_ORIGIN: ${WEB_ORIGIN:?Set WEB_ORIGIN in .env}
+      OTP_DELIVERY_MODE: smtp
+      BOOKING_EMAIL_MODE: ${BOOKING_EMAIL_MODE:-smtp}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_TLS_MODE: ${SMTP_TLS_MODE:-starttls}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      GIN_MODE: release
+      # Only nginx may set the client address.
+      TRUSTED_PROXIES: ${WEB_IP:?Set WEB_IP in .env}/32
+      CONTACT_SHEETS_URL: ${CONTACT_SHEETS_URL:-}
+      CONTACT_SHEETS_KEY: ${CONTACT_SHEETS_KEY:-}
+    volumes:
+      # The image runs as uid 1000; ./uploads must be owned by 1000:1000.
+      - ./uploads:/data/uploads
+    networks: [data, app]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    security_opt: [no-new-privileges:true]
+    logging: *logging
+
+  web:
+    image: riverlife-web:${RIVERLIFE_TAG}
+    pull_policy: never
+    restart: unless-stopped
+    volumes:
+      - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+    environment:
+      CLOUDFLARED_IP: ${CLOUDFLARED_IP:?Set CLOUDFLARED_IP in .env}
+      # Only substitute our own variable; leave nginx's $variables alone.
+      NGINX_ENVSUBST_FILTER: ^CLOUDFLARED_IP$
+    networks:
+      app:
+        ipv4_address: ${WEB_IP}
+      edge: {}
+    depends_on: [api]
+    logging: *logging
+
+  cloudflared:
+    image: cloudflare/cloudflared:2025.11.1
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Set TUNNEL_TOKEN in .env}
+    networks:
+      edge:
+        ipv4_address: ${CLOUDFLARED_IP}
+    depends_on: [web]
+    security_opt: [no-new-privileges:true]
+    logging: *logging
+
+  # Parked job: runs once and exits. DSM Task Scheduler runs
+  # "docker start riverlife-backup" every night (see README.md).
+  backup:
+    image: postgres:17.6-alpine
+    container_name: riverlife-backup
+    restart: "no"
+    profiles: [backup]
+    entrypoint: ["/usr/local/bin/riverlife-backup"]
+    environment:
+      PGHOST: postgres
+      PGUSER: riverlife
+      PGDATABASE: riverlife
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./backups:/backups
+      - ./backup.sh:/usr/local/bin/riverlife-backup:ro
+    networks: [data]
+    logging: *logging
+
+networks:
+  data:
+    internal: true # no internet access for the database tier
+  app:
+    ipam:
+      config: [{ subnet: "${APP_SUBNET:?Set APP_SUBNET in .env}" }]
+  edge:
+    ipam:
+      config: [{ subnet: "${EDGE_SUBNET:?Set EDGE_SUBNET in .env}" }]
+
+volumes:
+  postgres-data:
+  redis-data:

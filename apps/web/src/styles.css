@@ -3677,6 +3677,16 @@ button:hover {
   overflow: hidden !important;
 }
 
+/* Dialogs and menus must scroll when taller than the screen (short phones,
+   landscape); the rule above would otherwise hide their bottom, including
+   submit buttons. overflow-y: auto still clips to the rounded corners. */
+.MuiDialog-paper,
+.MuiPopover-paper {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+}
+
 /* Ensure images inside cards look good */
 
 /* Hover effect for interactive cards */
