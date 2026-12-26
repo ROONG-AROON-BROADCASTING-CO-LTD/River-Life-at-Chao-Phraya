@@ -49,7 +49,8 @@ if [ "$remote_sum" != "$sum" ]; then
 fi
 
 echo "Loading images on the NAS (enter your NAS password if sudo asks)..."
-ssh -t "$target" "sudo docker load -i '$archive' && rm '$archive'"
+# DSM keeps docker in /usr/local/bin, which sudo's PATH leaves out over ssh.
+ssh -t "$target" "sudo /usr/local/bin/docker load -i '$archive' && rm '$archive'"
 rm -f "$local_file"
 
 echo

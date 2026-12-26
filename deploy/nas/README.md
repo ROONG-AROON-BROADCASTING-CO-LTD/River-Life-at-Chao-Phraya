@@ -114,7 +114,12 @@ editing it through the files in this folder, not through the UI.
 ## 5. Check it works
 
 - Open `https://riverlife.<your-domain>/api/v1/health`. It should show `{"status":"ok"}`.
-- Open the site and sign in as staff with `ADMIN_PASSWORD`.
+- Staff access: sign up on the site (needs SMTP), then make that account the
+  owner once:
+  `sudo docker compose exec postgres psql -U riverlife -d riverlife -c "UPDATE users SET role='owner', auth_version=auth_version+1 WHERE email='you@example.com';"`
+  Log in again; `/dashboard` and `/operator` appear. Give other staff roles
+  from the dashboard. (`ADMIN_PASSWORD` is still required by the API but no
+  current page uses it for login.)
 - **Real visitor IPs:** visit from two different networks (for example home
   Wi-Fi and phone data), then run
   `sudo docker compose logs web --tail 20`. The two visits should show two
@@ -150,8 +155,19 @@ same disks doesn't protect you from a failed NAS.
 Restore (replaces the current data; stop the API first with `sudo docker compose stop api`):
 
 ```bash
-sudo docker compose exec -T postgres pg_restore --clean --if-exists --no-owner \
-  -U riverlife -d riverlife < backups/riverlife-YYYYmmdd-HHMMSS.dump
+# Backups are root-only files, so read them through sudo sh -c.
+F=backups/riverlife-YYYYmmdd-HHMMSS.dump        # pick one: sudo ls -t backups
+sudo sh -c "docker compose exec -T postgres pg_restore --clean --if-exists --no-owner -U riverlife -d riverlife < $F"
+```
+
+Test a backup without touching live data (do this once after setup):
+
+```bash
+F=backups/$(sudo ls -t backups | grep '^riverlife-.*\.dump$' | head -1)
+sudo docker compose exec postgres createdb -U riverlife restore_test
+sudo sh -c "docker compose exec -T postgres pg_restore --no-owner -U riverlife -d restore_test < $F"
+sudo docker compose exec postgres psql -U riverlife -d restore_test -c "SELECT email, role FROM users;"
+sudo docker compose exec postgres dropdb -U riverlife restore_test
 ```
 
 ## Updating
