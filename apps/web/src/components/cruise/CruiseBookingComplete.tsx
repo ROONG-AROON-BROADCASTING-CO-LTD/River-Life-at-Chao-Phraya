@@ -1,6 +1,5 @@
-import { seatLabel } from "./seatLabel";
+import BoardingPass from "./BoardingPass";
 import { useEffect, useState } from "react";
-import { QRCodeSVG } from "qrcode.react";
 import { api, money } from "../../data/api";
 import { sailingDate, type CruiseReservationDetail } from "../../data/cruises";
 import type { Language } from "../../data/i18n";
@@ -75,30 +74,12 @@ export default function CruiseBookingComplete({
           </p>
           <div className="cruise-ticket-grid">
             {detail.tickets.map((ticket) => (
-              <article className="cruise-boarding-ticket" key={ticket.id}>
-                <h2>UNICORN CRUISE</h2>
-                {detail.payment?.charge_id.startsWith("chrg_test_") && (
-                  <strong>
-                    {en
-                      ? "TEST TICKET · Not valid for travel"
-                      : "ตั๋วทดสอบ · ใช้เดินทางจริงไม่ได้"}
-                  </strong>
-                )}
-                <p>{detail.pier}</p>
-                <strong>
-                  {seatLabel(ticket.table_id, en)} · {ticket.ordinal}/
-                  {detail.guest_count}
-                </strong>
-                <div className="cruise-ticket-qr">
-                  <QRCodeSVG value={ticket.id} size={180} marginSize={4} />
-                </div>
-                <small>{ticket.id}</small>
-                <p>
-                  {en
-                    ? "Present this QR at boarding"
-                    : "แสดง QR นี้ที่จุดขึ้นเรือ"}
-                </p>
-              </article>
+              <BoardingPass
+                key={ticket.id}
+                detail={detail}
+                ticket={ticket}
+                language={language}
+              />
             ))}
           </div>
           <p>

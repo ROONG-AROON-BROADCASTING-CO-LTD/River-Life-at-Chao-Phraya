@@ -142,8 +142,11 @@ export type CruiseReservationDetail = CruiseReservation & {
     checked_at: string | null;
   };
   email: string;
+  boarding_at: string | null;
+  demo_payment: boolean;
   tickets: {
     id: string;
+    number: string;
     table_id: string;
     ordinal: number;
     checked_in_at: string | null;

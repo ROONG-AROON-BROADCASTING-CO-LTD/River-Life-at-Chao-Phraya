@@ -33,6 +33,7 @@ type emailPass struct {
 	Number   int
 	Location string
 	ID       string
+	No       string
 }
 
 type BookingProgram struct {
@@ -122,8 +123,11 @@ func bookingMessage(sender string, b Booking, p BookingProgram, kind string, dem
 			if location == "" {
 				location = seats
 			}
-			passes = append(passes, emailPass{i + 1, location, t.ID})
+			passes = append(passes, emailPass{i + 1, location, t.ID, t.Number})
 			plain += fmt.Sprintf("ตั๋ว / Ticket %d · %s: %s\n", i+1, location, t.ID)
+			if t.Number != "" {
+				plain += fmt.Sprintf("เลขตั๋ว / Ticket no. %s\n", t.Number)
+			}
 		}
 		pier := p.FullPier
 		if pier == "" {

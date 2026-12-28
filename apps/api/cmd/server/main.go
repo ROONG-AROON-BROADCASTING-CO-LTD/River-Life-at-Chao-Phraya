@@ -54,7 +54,15 @@ func main() {
 			os.Exit(1)
 		}
 	}
-	bookingService := &service.Service{DB: db, TableBookingDemo: demo, DemoConfirmation: demo}
+	demoPay := os.Getenv("DEMO_PAYMENT_BYPASS") == "true"
+	if demoPay && !demo {
+		slog.Error("DEMO_PAYMENT_BYPASS requires DEMO_MODE=true")
+		os.Exit(1)
+	}
+	if demoPay {
+		slog.Warn("DEMO_PAYMENT_BYPASS is on: customers can complete payment without paying")
+	}
+	bookingService := &service.Service{DB: db, TableBookingDemo: demo, DemoConfirmation: demo, DemoPaymentBypass: demoPay}
 	if err = bookingService.AutoConfirmReviews(ctx); err != nil {
 		slog.Error("automatic confirmation migration failed")
 		os.Exit(1)

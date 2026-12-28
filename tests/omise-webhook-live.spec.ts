@@ -210,7 +210,7 @@ test("real sandbox webhook fulfills once after closing checkout", async ({
   await ordersPage
     .getByRole("button", { name: "รายละเอียด / ตั๋ว", exact: true })
     .click();
-  await expect(ordersPage.locator(".cruise-boarding-ticket")).toHaveCount(1);
+  await expect(ordersPage.locator(".bpass")).toHaveCount(1);
   await ordersPage.screenshot({
     path: join(artifacts, "webhook-ticket.png"),
     fullPage: true,

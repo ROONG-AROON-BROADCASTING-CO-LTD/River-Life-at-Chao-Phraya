@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"math/big"
 	"time"
 )
 
@@ -19,6 +20,9 @@ type Service struct {
 	DB               *pgxpool.Pool
 	TableBookingDemo bool
 	DemoConfirmation bool
+	// DemoPaymentBypass lets a customer complete their own hold without paying. It is off
+	// unless DEMO_PAYMENT_BYPASS=true is set explicitly, on top of DEMO_MODE=true.
+	DemoPaymentBypass bool
 }
 type Zone struct {
 	ID        string `json:"id"`
@@ -60,6 +64,7 @@ type Booking struct {
 }
 type Ticket struct {
 	ID          string     `json:"id"`
+	Number      string     `json:"number,omitempty"`
 	CheckedInAt *time.Time `json:"checked_in_at"`
 	TableID     string     `json:"table_id"`
 }
@@ -84,6 +89,30 @@ func Token() string {
 	}
 	return hex.EncodeToString(b)
 }
+
+// TicketNumber returns a random 12-digit number printed on a ticket and encoded in its
+// barcode. It is a convenience for handheld scanners; the QR code stays the full secret.
+func TicketNumber() string {
+	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000_000_000))
+	if err != nil {
+		panic(err)
+	}
+	return fmt.Sprintf("%012d", n)
+}
+
+// IsTicketNumber reports whether v is exactly twelve ASCII digits.
+func IsTicketNumber(v string) bool {
+	if len(v) != 12 {
+		return false
+	}
+	for i := 0; i < len(v); i++ {
+		if v[i] < '0' || v[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 func Hash(v string) string { h := sha256.Sum256([]byte(v)); return hex.EncodeToString(h[:]) }
 
 const columns = "id,zone_id,name,email,quantity,total,CASE WHEN status='held' AND expires_at<=now() THEN 'expired' ELSE status END,expires_at,agent_code,(attachment_path<>''),marketing_consent_at,marketing_consent_version,marketing_consent_language,table_ids,guest_count"

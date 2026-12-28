@@ -109,10 +109,12 @@ func (s *Service) MoveCruiseSeats(ctx context.Context, actor, id, reason string,
 	tickets := []Ticket{}
 	for i, seat := range seats {
 		code := "RLC1." + Token()
-		if _, err = tx.Exec(ctx, `UPDATE cruise_tickets SET id=$3,table_id=$4 WHERE reservation_id=$1 AND ordinal=$2`, id, i+1, code, seat); err != nil {
+		number := TicketNumber()
+		// The old QR and barcode stop working together.
+		if _, err = tx.Exec(ctx, `UPDATE cruise_tickets SET id=$3,number=$5,table_id=$4 WHERE reservation_id=$1 AND ordinal=$2`, id, i+1, code, seat, number); err != nil {
 			return err
 		}
-		tickets = append(tickets, Ticket{ID: code, TableID: seat})
+		tickets = append(tickets, Ticket{ID: code, Number: number, TableID: seat})
 	}
 	for _, kind := range []string{"booking", "tickets"} {
 		var raw []byte

@@ -954,7 +954,7 @@
 }
 .cruise-ticket-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
   gap: 18px;
   margin: 24px 0;
 }
@@ -1171,4 +1171,166 @@
 .rx-layout-row label {
   display: grid;
   gap: 4px;
+}
+
+/* Demo-only payment shortcut; the component renders nothing unless the server enables it. */
+.demo-pay {
+  margin: 14px 0;
+  padding: 14px;
+  border: 1px dashed #e4c78f;
+  border-radius: 10px;
+  display: grid;
+  gap: 8px;
+}
+.demo-pay button {
+  justify-self: start;
+  font-weight: 700;
+  cursor: pointer;
+}
+.demo-pay small {
+  color: #b3c0d0;
+}
+
+/* Boarding pass: a concert-style ticket with a tear-off stub holding the QR code and barcode. */
+.bpass {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  background: #f5f1e9;
+  color: #101c2a;
+  border-radius: 14px;
+  overflow: hidden;
+  position: relative;
+  break-inside: avoid;
+}
+.bpass-main {
+  padding: 20px 24px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.bpass-main header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.bpass-brand {
+  font-weight: 800;
+}
+.bpass-main h3 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.2;
+  color: #101c2a !important;
+}
+.bpass-test {
+  background: #7a1f1f;
+  color: #fff !important;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  justify-self: start;
+}
+.bpass dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+}
+.bpass dl .wide {
+  grid-column: 1 / -1;
+}
+.bpass dt {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #5b6675;
+}
+.bpass dd {
+  margin: 2px 0 0;
+  font-weight: 700;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.bpass-stub {
+  position: relative;
+  padding: 20px 16px;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  align-content: center;
+  background: #fff;
+  border-left: 2px dashed #b9b2a2;
+  text-align: center;
+}
+/* Notches where the stub would be torn off. */
+.bpass-stub::before,
+.bpass-stub::after {
+  content: "";
+  position: absolute;
+  left: -11px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #101c2a;
+}
+.bpass-stub::before {
+  top: -10px;
+}
+.bpass-stub::after {
+  bottom: -10px;
+}
+.bpass-qr {
+  background: #fff;
+  line-height: 0;
+}
+.bpass-barcode {
+  width: 100%;
+  max-width: 188px;
+  height: 54px;
+}
+.bpass-number {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  color: #101c2a;
+}
+.bpass-status {
+  font-size: 12px;
+  color: #5b6675;
+}
+.bpass.is-used {
+  opacity: 0.7;
+}
+.bpass.is-used .bpass-status {
+  color: #7a1f1f;
+  font-weight: 700;
+}
+@media (max-width: 640px) {
+  .bpass {
+    grid-template-columns: 1fr;
+  }
+  .bpass-stub {
+    border-left: 0;
+    border-top: 2px dashed #b9b2a2;
+  }
+  .bpass-stub::before,
+  .bpass-stub::after {
+    top: -10px;
+    bottom: auto;
+    left: auto;
+  }
+  .bpass-stub::before {
+    left: -10px;
+  }
+  .bpass-stub::after {
+    right: -10px;
+  }
+}
+@media print {
+  .bpass {
+    border: 1px solid #101c2a;
+  }
 }

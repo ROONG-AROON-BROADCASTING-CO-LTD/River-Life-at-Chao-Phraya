@@ -11,7 +11,9 @@ import (
 )
 
 type CruiseTicket struct {
-	ID        string     `json:"id"`
+	ID string `json:"id"`
+	// Number is the short numeric code printed on the ticket and encoded in its barcode.
+	Number    string     `json:"number"`
 	TableID   string     `json:"table_id"`
 	Ordinal   int        `json:"ordinal"`
 	CheckedIn *time.Time `json:"checked_in_at"`
@@ -24,10 +26,13 @@ type CruiseEmailStatus struct {
 }
 type CruiseReservationDetail struct {
 	CruiseReservation
-	Email   string               `json:"email"`
-	Tickets []CruiseTicket       `json:"tickets"`
-	Emails  []CruiseEmailStatus  `json:"emails"`
-	Payment *CruisePaymentReview `json:"payment,omitempty"`
+	Email    string     `json:"email"`
+	Boarding *time.Time `json:"boarding_at"`
+	// DemoPayment is true when the reservation was completed with the demo button, not real money.
+	DemoPayment bool                 `json:"demo_payment"`
+	Tickets     []CruiseTicket       `json:"tickets"`
+	Emails      []CruiseEmailStatus  `json:"emails"`
+	Payment     *CruisePaymentReview `json:"payment,omitempty"`
 }
 type CruisePaymentReview struct {
 	ChargeID     string     `json:"charge_id"`
@@ -50,6 +55,12 @@ func (s *Service) CruiseReservationDetail(ctx context.Context, id, user string) 
 	if err = s.DB.QueryRow(ctx, `SELECT u.email FROM cruise_reservations r JOIN users u ON u.id=r.user_id WHERE r.id=$1 AND r.user_id=$2`, id, user).Scan(&out.Email); err != nil {
 		return out, err
 	}
+	if err = s.DB.QueryRow(ctx, `SELECT s.boarding_at FROM sailings s JOIN cruise_reservations r ON r.sailing_id=s.id WHERE r.id=$1`, id).Scan(&out.Boarding); err != nil {
+		return out, err
+	}
+	if err = s.DB.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cruise_payments WHERE reservation_id=$1 AND provider='demo')`, id).Scan(&out.DemoPayment); err != nil {
+		return out, err
+	}
 	var payment CruisePaymentReview
 	err = s.DB.QueryRow(ctx, `SELECT COALESCE(charge_id,''),provider_status,CASE WHEN charge_id IS NULL THEN 'creation_unknown' ELSE review_reason END,checked_at FROM omise_checkouts WHERE reservation_id=$1`, id).Scan(&payment.ChargeID, &payment.Status, &payment.ReviewReason, &payment.CheckedAt)
 	if err == nil {
@@ -60,13 +71,13 @@ func (s *Service) CruiseReservationDetail(ctx context.Context, id, user string) 
 	out.Tickets = []CruiseTicket{}
 	out.Emails = []CruiseEmailStatus{}
 	if out.Status == "confirmed" {
-		rows, e := s.DB.Query(ctx, `SELECT id,table_id,ordinal,checked_in_at FROM cruise_tickets WHERE reservation_id=$1 ORDER BY ordinal`, id)
+		rows, e := s.DB.Query(ctx, `SELECT id,COALESCE(number,''),table_id,ordinal,checked_in_at FROM cruise_tickets WHERE reservation_id=$1 ORDER BY ordinal`, id)
 		if e != nil {
 			return out, e
 		}
 		for rows.Next() {
 			var t CruiseTicket
-			if e = rows.Scan(&t.ID, &t.TableID, &t.Ordinal, &t.CheckedIn); e != nil {
+			if e = rows.Scan(&t.ID, &t.Number, &t.TableID, &t.Ordinal, &t.CheckedIn); e != nil {
 				rows.Close()
 				return out, e
 			}
@@ -98,6 +109,26 @@ func (s *Service) ConfirmCruisePayment(ctx context.Context, id, actor, reference
 	return s.confirmCruisePayment(ctx, id, actor, strings.ToUpper(strings.TrimSpace(reference)), amount, "manual")
 }
 
+// DemoPayCruiseReservation completes the signed-in owner's own unpaid hold without taking
+// money, through the same confirmation path as real payments (tickets, emails, inventory).
+// It refuses unless DEMO_PAYMENT_BYPASS and DEMO_MODE are both on, and the payment is
+// recorded with provider "demo" so it can never be mistaken for a real one.
+func (s *Service) DemoPayCruiseReservation(ctx context.Context, id, user string) (CruiseReservationDetail, error) {
+	if !s.DemoPaymentBypass || !s.DemoConfirmation {
+		return CruiseReservationDetail{}, ErrConflict
+	}
+	var owner string
+	var total int
+	err := s.DB.QueryRow(ctx, `SELECT user_id,total FROM cruise_reservations WHERE id=$1`, id).Scan(&owner, &total)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && owner != user) {
+		return CruiseReservationDetail{}, ErrConflict
+	}
+	if err != nil {
+		return CruiseReservationDetail{}, err
+	}
+	return s.confirmCruisePayment(ctx, id, user, "DEMO-"+strings.ToUpper(id), total, "demo")
+}
+
 func (s *Service) confirmCruisePayment(ctx context.Context, id, actor, reference string, amount int, provider string) (CruiseReservationDetail, error) {
 	if len(reference) < 8 || len(reference) > 100 || strings.ContainsAny(reference, "\r\n") || amount < 1 {
 		return CruiseReservationDetail{}, ErrConflict
@@ -113,6 +144,10 @@ func (s *Service) confirmCruisePayment(ctx context.Context, id, actor, reference
 			return CruiseReservationDetail{}, err
 		}
 		if role != RoleAdmin && role != RoleOwner {
+			return CruiseReservationDetail{}, ErrConflict
+		}
+	} else if provider == "demo" {
+		if !s.DemoPaymentBypass || !s.DemoConfirmation {
 			return CruiseReservationDetail{}, ErrConflict
 		}
 	} else if provider != "omise" {
@@ -188,10 +223,11 @@ func (s *Service) confirmCruisePayment(ctx context.Context, id, actor, reference
 		}
 		for n := 0; n < seats && ordinal <= guests; n++ {
 			ticketID := "RLC1." + Token()
-			if _, err = tx.Exec(ctx, `INSERT INTO cruise_tickets(id,reservation_id,table_id,ordinal) VALUES($1,$2,$3,$4)`, ticketID, id, table, ordinal); err != nil {
+			number := TicketNumber()
+			if _, err = tx.Exec(ctx, `INSERT INTO cruise_tickets(id,number,reservation_id,table_id,ordinal) VALUES($1,$2,$3,$4,$5)`, ticketID, number, id, table, ordinal); err != nil {
 				return CruiseReservationDetail{}, err
 			}
-			booking.Tickets = append(booking.Tickets, Ticket{ID: ticketID, TableID: table})
+			booking.Tickets = append(booking.Tickets, Ticket{ID: ticketID, Number: number, TableID: table})
 			ordinal++
 		}
 	}
@@ -213,6 +249,8 @@ func (s *Service) confirmCruisePayment(ctx context.Context, id, actor, reference
 	program := BookingProgram{Title: snapshot.Vessel + " · " + snapshot.Title, SailingDate: &date, Boarding: snapshot.Boarding.In(loc).Format("15:04"), Departure: snapshot.Departure.In(loc).Format("15:04"), FullPier: snapshot.Pier}
 	if provider == "omise" {
 		program.Title = "[TEST · Omise sandbox] " + program.Title
+	} else if provider == "demo" {
+		program.Title = "[TEST · Demo payment] " + program.Title
 	}
 	var notes string
 	var requests []string
@@ -277,6 +315,20 @@ func (e *CheckInError) Unwrap() error { return e.Cause }
 
 func (s *Service) CheckInCruiseTicket(ctx context.Context, code, sailing, actor string) (CruiseTicket, error) {
 	var out CruiseTicket
+	code = strings.TrimSpace(code)
+	if IsTicketNumber(code) && sailing != "" {
+		// The barcode carries the short ticket number; resolve it to the ticket's full code
+		// and run exactly the same checks as a QR scan.
+		var full string
+		err := s.DB.QueryRow(ctx, `SELECT t.id FROM cruise_tickets t JOIN cruise_reservations r ON r.id=t.reservation_id WHERE t.number=$1 AND r.sailing_id=$2`, code, sailing).Scan(&full)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return out, &CheckInError{"ไม่พบตั๋วที่ใช้ได้สำหรับรอบนี้ กรุณาตรวจรอบและ QR ล่าสุด", err}
+		}
+		if err != nil {
+			return out, err
+		}
+		code = full
+	}
 	if !strings.HasPrefix(code, "RLC1.") || len(code) != 69 || sailing == "" {
 		return out, &CheckInError{"รหัสตั๋วไม่ถูกต้อง", ErrConflict}
 	}
@@ -294,7 +346,7 @@ func (s *Service) CheckInCruiseTicket(ctx context.Context, code, sailing, actor 
 	}
 	var status string
 	var boarding, departure time.Time
-	err = tx.QueryRow(ctx, `SELECT t.id,t.table_id,t.ordinal,t.checked_in_at,r.status,s.boarding_at,s.departure_at FROM cruise_tickets t JOIN cruise_reservations r ON r.id=t.reservation_id JOIN sailings s ON s.id=r.sailing_id WHERE t.id=$1 AND r.sailing_id=$2 AND NOT EXISTS(SELECT 1 FROM cruise_refunds f WHERE f.reservation_id=r.id AND f.status<>'rejected') FOR UPDATE OF t`, code, sailing).Scan(&out.ID, &out.TableID, &out.Ordinal, &out.CheckedIn, &status, &boarding, &departure)
+	err = tx.QueryRow(ctx, `SELECT t.id,COALESCE(t.number,''),t.table_id,t.ordinal,t.checked_in_at,r.status,s.boarding_at,s.departure_at FROM cruise_tickets t JOIN cruise_reservations r ON r.id=t.reservation_id JOIN sailings s ON s.id=r.sailing_id WHERE t.id=$1 AND r.sailing_id=$2 AND NOT EXISTS(SELECT 1 FROM cruise_refunds f WHERE f.reservation_id=r.id AND f.status<>'rejected') FOR UPDATE OF t`, code, sailing).Scan(&out.ID, &out.Number, &out.TableID, &out.Ordinal, &out.CheckedIn, &status, &boarding, &departure)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, &CheckInError{"ไม่พบตั๋วที่ใช้ได้สำหรับรอบนี้ กรุณาตรวจรอบและ QR ล่าสุด", err}
 	}

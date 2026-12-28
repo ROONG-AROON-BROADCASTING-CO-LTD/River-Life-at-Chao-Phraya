@@ -298,11 +298,11 @@ test("single chair + food + wine → manual test confirmation → matching QR ti
     await page
       .getByRole("button", { name: "รายละเอียด / ตั๋ว", exact: true })
       .click();
-    await expect(page.locator(".cruise-boarding-ticket")).toHaveCount(1);
-    await expect(page.locator(".cruise-boarding-ticket")).toContainText(
-      "U01:3",
+    await expect(page.locator(".bpass")).toHaveCount(1);
+    await expect(page.locator(".bpass")).toContainText(
+      /U01\D+3/,
     );
-    await expect(page.locator(".cruise-ticket-qr svg")).toHaveCount(1);
+    await expect(page.locator(".bpass-qr svg")).toHaveCount(1);
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       await expect(page.locator(".route-loading")).toHaveCount(0);
@@ -322,8 +322,8 @@ test("single chair + food + wine → manual test confirmation → matching QR ti
     await page
       .getByRole("button", { name: "รายละเอียด / ตั๋ว", exact: true })
       .click();
-    await expect(page.locator(".cruise-boarding-ticket")).toContainText(
-      "U01:3",
+    await expect(page.locator(".bpass")).toContainText(
+      /U01\D+3/,
     );
     expect(errors).toEqual([]);
     expect(failedRequests).toEqual([]);

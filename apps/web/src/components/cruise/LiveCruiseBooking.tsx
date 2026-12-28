@@ -1,5 +1,6 @@
 import PolicyLinks from "../shared/PolicyLinks";
 import OmisePayment from "./OmisePayment";
+import DemoPayButton from "./DemoPayButton";
 import CruiseBookingComplete from "./CruiseBookingComplete";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Info, Ship } from "lucide-react";
@@ -519,6 +520,14 @@ export default function LiveCruiseBooking({
                   "This hold has expired or was cancelled. Start a new booking. Check My reservations for any payment already initiated.",
                 )}
               </p>
+            )}
+            {remaining > 0 && result.status === "held" && (
+              <DemoPayButton
+                key={`demo-${result.id}`}
+                id={result.id}
+                language={language}
+                onPaid={() => setPaymentVerified(true)}
+              />
             )}
           </article>
           <aside className="payment-summary-card">

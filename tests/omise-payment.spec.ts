@@ -218,7 +218,7 @@ for (const width of [390, 1440]) {
     ).toBeVisible();
     expect(page.url()).toContain("/booking");
     await expect(page.getByText("RLC1.qa", { exact: true })).toBeVisible();
-    await expect(page.locator(".cruise-boarding-ticket")).toContainText(
+    await expect(page.locator(".bpass")).toContainText(
       "โต๊ะ U01 ที่นั่ง 1",
     );
     expect(calls).toBe(width === 390 ? 2 : 1);

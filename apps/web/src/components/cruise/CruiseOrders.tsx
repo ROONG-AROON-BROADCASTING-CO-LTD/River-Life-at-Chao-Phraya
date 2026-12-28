@@ -1,8 +1,9 @@
 import { seatListWithExtras } from "./seatLabel";
 import OmisePayment from "./OmisePayment";
+import DemoPayButton from "./DemoPayButton";
+import BoardingPass from "./BoardingPass";
 import { useEffect, useState } from "react";
 import { api, money, statusLabel } from "../../data/api";
-import { QRCodeSVG } from "qrcode.react";
 import {
   sailingDate,
   cruiseDisplayText,
@@ -135,6 +136,16 @@ export default function CruiseOrders({ language }: { language: Language }) {
               }}
             />
           )}
+          {r.status === "held" && Date.parse(r.expires_at) > now && (
+            <DemoPayButton
+              id={r.id}
+              language={language}
+              onPaid={() => {
+                void load();
+                void open(r.id);
+              }}
+            />
+          )}
           <button disabled={!!busy} onClick={() => void open(r.id)}>
             {en ? "Details / tickets" : "รายละเอียด / ตั๋ว"}
           </button>
@@ -202,49 +213,12 @@ export default function CruiseOrders({ language }: { language: Language }) {
                   ))}
                   <div className="cruise-ticket-grid">
                     {detail.tickets.map((ticket) => (
-                      <article
-                        className="cruise-boarding-ticket"
+                      <BoardingPass
                         key={ticket.id}
-                      >
-                        <h4>UNICORN CRUISE</h4>
-                        {detail.payment?.charge_id.startsWith("chrg_test_") && (
-                          <strong>
-                            {en
-                              ? "TEST TICKET · Not valid for travel"
-                              : "ตั๋วทดสอบ · ใช้เดินทางจริงไม่ได้"}
-                          </strong>
-                        )}
-                        <p>{sailingDate(detail.departure_at, en)}</p>
-                        <p>{cruiseDisplayText(detail.pier)}</p>
-                        <strong>
-                          {detail.seat_ids?.length
-                            ? en
-                              ? "Seat"
-                              : "ที่นั่ง"
-                            : en
-                              ? "Table"
-                              : "โต๊ะ"}{" "}
-                          {ticket.table_id} · {ticket.ordinal}/
-                          {detail.guest_count}
-                        </strong>
-                        <div className="cruise-ticket-qr">
-                          <QRCodeSVG
-                            value={ticket.id}
-                            size={180}
-                            marginSize={4}
-                          />
-                        </div>
-                        <small>{ticket.id}</small>
-                        <p>
-                          {ticket.checked_in_at
-                            ? en
-                              ? "Checked in"
-                              : "เช็กอินแล้ว"
-                            : en
-                              ? "Present this QR at boarding"
-                              : "แสดง QR นี้ที่จุดขึ้นเรือ"}
-                        </p>
-                      </article>
+                        detail={detail}
+                        ticket={ticket}
+                        language={language}
+                      />
                     ))}
                   </div>
                 </>

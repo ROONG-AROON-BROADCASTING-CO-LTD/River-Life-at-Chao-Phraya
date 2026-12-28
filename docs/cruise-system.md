@@ -22,11 +22,26 @@ The sailing editor's 2D/3D plan snaps tables to a grid. Cell sizes are 10, 20 (d
 
 Admins can save a layout as a template and load it into another sailing (`table_layout_templates`, admin only). A template stores each table's id, deck, seats, price, extra-seat price, extra-seat limit, x and y, and is validated with the same limits as a published sailing. Loading asks for confirmation and replaces the sailing's tables in the editor only; nothing is saved until the sailing is saved. Routes: `GET`/`POST /api/v1/dashboard/admin/table-templates`, `DELETE /api/v1/dashboard/admin/table-templates/:id`. A duplicate name returns 409, an invalid layout 400.
 
-## Dynamic seat booking (alternative to fixed tables)
+## Experience types: cruise experience and concert
 
-Each sailing has a `booking_mode`: `fixed` (customers pick a table, as above) or dynamic. Switching mode in step 2 of the sailing editor asks before discarding the other mode's data.
+The business sells two kinds of sailing, and an admin picks exactly one when creating a sailing for a given day:
 
-A dynamic sailing is defined by **sections** (deck, side, view). Each section has a seat budget, a price per seat, a maximum party size and a table-size rule. The default rule is "even sizes only": a party of 3 is given a 4-seat table, uses 4 seats of the budget and pays for 3. Section capacities are provisional until the client confirms them. Sections are locked once the sailing has any reservation.
+| Experience type | Seating | `booking_mode` in code |
+| --- | --- | --- |
+| **Cruise experience** (normal) | Fixed seats. Customers pick their own table or chair, as described above. | `fixed` |
+| **Concert** | Adjustable to the passengers. Customers give a party size and preferred area, and the system assigns a table. | `dynamic` |
+
+"Cruise experience mode" and "concert mode" are the names to use in the admin screen and in conversation. The database column and API still call them `fixed` and `dynamic`; renaming them in code, and having the admin form show the new names, has not been done yet.
+
+**Concert zones.** A concert sailing has **eight zones: two on the lower deck and six on the upper deck**. The zone names, positions and seat counts are not yet confirmed with the operator, so the sailing editor must not be pre-filled with invented numbers. Admins enter each zone's seat budget and price per seat for the sailing. The earlier four-zone example (upper/lower by port/starboard) in the client presentation is superseded by this split.
+
+**Normal seating plan.** The repository has no operator-approved fixed seating plan. The sample tables in `apps/web/src/data/bookingPreviewPlan.ts` are illustrative only, and the supplied deck photos in `apps/web/public/images/boat/` are not measured drawings. Until the operator confirms the real layout, cruise experience sailings use tables entered by an admin, optionally saved as a layout template.
+
+## Concert booking (dynamic mode)
+
+Each sailing has a `booking_mode`: `fixed` (cruise experience, customers pick a table, as above) or `dynamic` (concert). Switching mode in step 2 of the sailing editor asks before discarding the other mode's data.
+
+A concert (dynamic) sailing is defined by **sections** (deck, side, view). Each section has a seat budget, a price per seat, a maximum party size and a table-size rule. The default rule is "even sizes only": a party of 3 is given a 4-seat table, uses 4 seats of the budget and pays for 3. Section capacities are provisional until the client confirms them. Sections are locked once the sailing has any reservation.
 
 Customer flow: enter the party size and preferred deck/side/view; `POST /api/v1/cruise-dynamic/proposal` reports whether it fits and which position would be given; the customer confirms the position and the 15-minute hold is created through `POST /cruise-reservations` with `section_id` and `expected_table`. The server rechecks capacity, price and table inside the sailing lock. Payment, QR tickets and check-in reuse the fixed-table flow. Tests: `TestDynamicSectionBooking` and `tests/dynamic-booking.spec.ts`.
 
@@ -40,7 +55,11 @@ Customer flow: enter the party size and preferred deck/side/view; `POST /api/v1/
 
 With `BOOKING_EMAIL_MODE=smtp` and valid SMTP settings, the outbox sends two separate messages. Tickets include individual QR PNG attachments. Failures retry with backoff up to eight attempts; exhausted delivery is shown as stopped. Queued is not proof of inbox delivery. Do not log SMTP secrets. Disabling email leaves jobs queued for later configuration.
 
-`/operator` supports camera/image QR reading and code entry for a selected sailing. Admission requires the operator/admin role, the matching sailing and a confirmed unused ticket, between boarding and scheduled departure. Successful admission is recorded atomically and audited; duplicate scans fail. Confirm this boarding-window policy with operations before opening sales.
+Each ticket is shown as a boarding pass (sailing, date, boarding and departure time, pier, table/seat, guest, booking reference) with a QR code and a Code 128 barcode. The barcode encodes a random 12-digit ticket number (`cruise_tickets.number`, unique, regenerated together with the QR when a booking is moved) rather than the 69-character QR code, so it stays scannable on a phone screen or printout. The email shows the same number. The QR code remains the full secret; the number only works for authenticated operators on the matching sailing and passes the same checks.
+
+**Demo payment button.** With `DEMO_MODE=true` **and** `DEMO_PAYMENT_BYPASS=true`, a held reservation shows "Complete payment (demo)" in the booking and My reservations pages. It confirms the signed-in owner's own hold through the normal confirmation path (tickets, emails, inventory), records the payment as provider `demo` and marks the tickets and emails as test. `DEMO_PAYMENT_BYPASS` defaults to false in every compose file, the route is not registered when it is off, and the API refuses to start if it is set without `DEMO_MODE`. Never enable it on a live site.
+
+`/operator` supports camera/image QR reading, barcode scanner or 12-digit ticket number entry, and code entry for a selected sailing. Admission requires the operator/admin role, the matching sailing and a confirmed unused ticket, between boarding and scheduled departure. Successful admission is recorded atomically and audited; duplicate scans fail. Confirm this boarding-window policy with operations before opening sales.
 
 Outstanding launch work: verified sailing/table/menu data, a selected payment gateway and its authenticated settlement/refund integration, and a controlled delivery test to an agreed real mailbox. No gateway settlement or real customer inbox delivery is claimed by the automated tests. Automatic refunds, rescheduling and an administrator resend workflow are not implemented.
 

@@ -46,10 +46,11 @@ func (s *Service) AdminCruiseReservationPage(ctx context.Context, limit int, cur
 	CASE WHEN o.reservation_id IS NULL THEN 'null'::jsonb ELSE jsonb_build_object(
 	'charge_id',COALESCE(o.charge_id,''),'status',o.provider_status,
 	'review_reason',CASE WHEN o.charge_id IS NULL THEN 'creation_unknown' ELSE o.review_reason END,'checked_at',o.checked_at) END,
-	COALESCE((SELECT jsonb_agg(jsonb_build_object('id',t.id,'table_id',t.table_id,'ordinal',t.ordinal,'checked_in_at',t.checked_in_at) ORDER BY t.ordinal)
+	COALESCE((SELECT jsonb_agg(jsonb_build_object('id',t.id,'number',COALESCE(t.number,''),'table_id',t.table_id,'ordinal',t.ordinal,'checked_in_at',t.checked_in_at) ORDER BY t.ordinal)
 	FROM cruise_tickets t WHERE t.reservation_id=r.id AND r.status='confirmed'),'[]'::jsonb),
 	COALESCE((SELECT jsonb_agg(jsonb_build_object('kind',e.kind,'attempts',e.attempts,'sent_at',e.sent_at,'stopped_at',e.stopped_at) ORDER BY e.kind)
-	FROM cruise_emails e WHERE e.reservation_id=r.id),'[]'::jsonb),r.created_at
+	FROM cruise_emails e WHERE e.reservation_id=r.id),'[]'::jsonb),r.created_at,
+	s.boarding_at,EXISTS(SELECT 1 FROM cruise_payments p WHERE p.reservation_id=r.id AND p.provider='demo')
 	FROM selected r JOIN sailings s ON s.id=r.sailing_id JOIN vessels v ON v.id=s.vessel_id
 	JOIN users u ON u.id=r.user_id LEFT JOIN omise_checkouts o ON o.reservation_id=r.id
 	ORDER BY r.created_at DESC,r.id DESC`, before.ID, before.Created, limit+1)
@@ -70,7 +71,7 @@ func (s *Service) AdminCruiseReservationPage(ctx context.Context, limit int, cur
 		var detail CruiseReservationDetail
 		var payment, tickets, emails []byte
 		var created time.Time
-		detail.CruiseReservation, err = scanReservation(rows, &detail.Email, &payment, &tickets, &emails, &created)
+		detail.CruiseReservation, err = scanReservation(rows, &detail.Email, &payment, &tickets, &emails, &created, &detail.Boarding, &detail.DemoPayment)
 		if err != nil {
 			return page, err
 		}

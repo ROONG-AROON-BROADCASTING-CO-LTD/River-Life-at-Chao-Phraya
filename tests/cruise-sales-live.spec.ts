@@ -382,8 +382,8 @@ test("real browser → API → PostgreSQL: draft, extras, payment verification, 
     await userPage
       .getByRole("button", { name: "รายละเอียด / ตั๋ว", exact: true })
       .click();
-    await expect(userPage.locator(".cruise-boarding-ticket")).toHaveCount(3);
-    await expect(userPage.locator(".cruise-ticket-qr svg")).toHaveCount(3);
+    await expect(userPage.locator(".bpass")).toHaveCount(3);
+    await expect(userPage.locator(".bpass-qr svg")).toHaveCount(3);
     await expect(userPage.locator(".route-loading")).toHaveCount(0);
     for (const width of [390, 1440]) {
       await userPage.setViewportSize({ width, height: 950 });

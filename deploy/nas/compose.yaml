@@ -61,6 +61,7 @@ services:
       UPLOAD_DIR: /data/uploads
       COOKIE_SECURE: "true"
       DEMO_MODE: ${DEMO_MODE:-true}
+      DEMO_PAYMENT_BYPASS: ${DEMO_PAYMENT_BYPASS:-false}
       WEB_ORIGIN: ${WEB_ORIGIN:?Set WEB_ORIGIN in .env}
       OTP_DELIVERY_MODE: smtp
       BOOKING_EMAIL_MODE: ${BOOKING_EMAIL_MODE:-smtp}

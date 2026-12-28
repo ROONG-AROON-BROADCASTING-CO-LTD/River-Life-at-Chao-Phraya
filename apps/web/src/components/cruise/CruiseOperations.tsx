@@ -389,8 +389,8 @@ export function CruiseCheckIn({ language }: { language: Language }) {
       </h2>
       <p>
         {t(
-          "เลือกรอบให้ตรงกับตั๋ว ใช้เครื่องอ่าน QR หรือวางรหัสตั๋ว RLC1. เช็กอินได้ตั้งแต่เวลาขึ้นเรือจนถึงเวลาออกเรือ",
-          "Choose the ticket's sailing. Scan with a QR reader or paste the RLC1. code. Check-in is available from boarding until departure.",
+          "เลือกรอบให้ตรงกับตั๋ว ใช้เครื่องอ่าน QR หรือสแกนบาร์โค้ด/พิมพ์เลขตั๋ว 12 หลัก หรือวางรหัสตั๋ว RLC1. เช็กอินได้ตั้งแต่เวลาขึ้นเรือจนถึงเวลาออกเรือ",
+          "Choose the ticket's sailing. Scan the QR or barcode, type the 12-digit ticket number, or paste the RLC1. code. Check-in is available from boarding until departure.",
         )}
       </p>
       {error && <p role="alert">{error}</p>}
@@ -419,7 +419,10 @@ export function CruiseCheckIn({ language }: { language: Language }) {
           <TicketScanner language={language} busy={busy} onScan={setCode} />
         )}
         <label>
-          {t("รหัสจาก QR ตั๋ว", "Ticket QR code")}
+          {t(
+            "รหัสจาก QR หรือเลขตั๋ว 12 หลัก",
+            "Ticket QR code or 12-digit number",
+          )}
           <input
             required
             autoComplete="off"

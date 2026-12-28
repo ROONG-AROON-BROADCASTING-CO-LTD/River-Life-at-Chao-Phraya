@@ -40,7 +40,7 @@ func (s *Server) cruiseRoutes(api *gin.RouterGroup) {
 	})
 	api.GET("/cruise-checkout/config", func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
-		config := gin.H{"payment_gateway_enabled": s.CruisePayments != nil, "provider": "omise", "sandbox": true, "email_delivery_enabled": s.BookingEmailEnabled}
+		config := gin.H{"payment_gateway_enabled": s.CruisePayments != nil, "provider": "omise", "sandbox": true, "email_delivery_enabled": s.BookingEmailEnabled, "demo_payment": s.demoPaymentEnabled()}
 		if s.CruisePayments != nil {
 			ctx, cancel := paymentContext(c)
 			defer cancel()
@@ -54,6 +54,23 @@ func (s *Server) cruiseRoutes(api *gin.RouterGroup) {
 		}
 		c.JSON(200, config)
 	})
+	if s.demoPaymentEnabled() {
+		// Demo only: not registered at all unless DEMO_PAYMENT_BYPASS=true.
+		api.POST("/me/cruise-reservations/:id/demo-pay", s.limiter(10), func(c *gin.Context) {
+			c.Header("Cache-Control", "no-store")
+			user, ok := s.userID(c)
+			if !ok {
+				c.AbortWithStatusJSON(401, gin.H{"error": "กรุณาเข้าสู่ระบบ"})
+				return
+			}
+			v, err := s.Service.DemoPayCruiseReservation(c.Request.Context(), c.Param("id"), user)
+			if err != nil {
+				fail(c, err)
+				return
+			}
+			c.JSON(200, v)
+		})
+	}
 	api.GET("/me/cruise-reservations/:id", s.limiter(120), func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
 		user, ok := s.userID(c)
@@ -268,3 +285,6 @@ func (s *Server) cruiseRoutes(api *gin.RouterGroup) {
 		c.JSON(200, saved)
 	})
 }
+
+// demoPaymentEnabled reports whether the demo-only "complete payment" shortcut is switched on.
+func (s *Server) demoPaymentEnabled() bool { return s.Service != nil && s.Service.DemoPaymentBypass }

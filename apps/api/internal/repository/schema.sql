@@ -73,6 +73,17 @@ CREATE TABLE IF NOT EXISTS cruise_tickets (
  table_id text NOT NULL, ordinal integer NOT NULL, checked_in_at timestamptz,
  checked_in_by text REFERENCES users(id), UNIQUE(reservation_id,ordinal)
 );
+ALTER TABLE cruise_tickets ADD COLUMN IF NOT EXISTS number text;
+DO $$ DECLARE r record; n text; BEGIN
+ FOR r IN SELECT id FROM cruise_tickets WHERE number IS NULL LOOP
+  LOOP
+   n := lpad(floor(random()*1000000000000)::bigint::text,12,'0');
+   BEGIN UPDATE cruise_tickets SET number=n WHERE id=r.id; EXIT;
+   EXCEPTION WHEN unique_violation THEN NULL; END;
+  END LOOP;
+ END LOOP;
+END $$;
+CREATE UNIQUE INDEX IF NOT EXISTS cruise_tickets_number ON cruise_tickets(number);
 CREATE TABLE IF NOT EXISTS cruise_emails (
  reservation_id text NOT NULL REFERENCES cruise_reservations(id), kind text NOT NULL CHECK(kind IN ('booking','tickets')),
  payload jsonb NOT NULL, attempts integer NOT NULL DEFAULT 0, next_attempt_at timestamptz NOT NULL DEFAULT now(),
@@ -195,7 +206,7 @@ ALTER TABLE cruise_reservations ADD COLUMN IF NOT EXISTS seat_ids TEXT[] NOT NUL
 
 -- Omise sandbox checkout attempts survive retries and ambiguous network failures.
 ALTER TABLE cruise_payments DROP CONSTRAINT IF EXISTS cruise_payments_provider_check;
-ALTER TABLE cruise_payments ADD CONSTRAINT cruise_payments_provider_check CHECK(provider IN ('manual','omise'));
+ALTER TABLE cruise_payments ADD CONSTRAINT cruise_payments_provider_check CHECK(provider IN ('manual','omise','demo'));
 ALTER TABLE cruise_payments ALTER COLUMN actor_id DROP NOT NULL;
 ALTER TABLE cruise_admin_audit ALTER COLUMN actor_id DROP NOT NULL;
 CREATE TABLE IF NOT EXISTS omise_checkouts (
