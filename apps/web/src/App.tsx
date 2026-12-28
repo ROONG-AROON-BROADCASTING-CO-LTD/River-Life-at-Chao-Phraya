@@ -51,6 +51,9 @@ import {
 import { generateMetadata, applyMetadata } from "./data/metadata";
 
 const BookingPreview = lazy(() => import("./components/cruise/BookingPreview"));
+const UpcomingCruises = lazy(
+  () => import("./components/cruise/UpcomingCruises"),
+);
 const LiveCruiseBooking = lazy(
   () => import("./components/cruise/LiveCruiseBooking"),
 );
@@ -289,6 +292,15 @@ export default function App() {
                   `/booking?sailing=${encodeURIComponent(event.sailing_id)}`,
                 );
             }}
+            onBookOther={(sailingId) => {
+              go("booking");
+              window.history.replaceState(
+                null,
+                "",
+                `/booking?sailing=${encodeURIComponent(sailingId)}`,
+              );
+            }}
+            onShowMore={() => go("upcoming")}
             language={language}
           />
         )}
@@ -329,7 +341,36 @@ export default function App() {
             event={event}
             language={language}
             onOpenConcert={() => go("event")}
+            onBookSailing={(sailingId) => {
+              go("booking");
+              window.history.replaceState(
+                null,
+                "",
+                `/booking?sailing=${encodeURIComponent(sailingId)}`,
+              );
+            }}
           />
+        )}
+        {page === "upcoming" && (
+          <Suspense
+            fallback={
+              <p role="status">
+                {language === "en" ? "Loading calendar…" : "กำลังโหลดปฏิทิน…"}
+              </p>
+            }
+          >
+            <UpcomingCruises
+              language={language}
+              onBook={(sailingId) => {
+                go("booking");
+                window.history.replaceState(
+                  null,
+                  "",
+                  `/booking?sailing=${encodeURIComponent(sailingId)}`,
+                );
+              }}
+            />
+          </Suspense>
         )}
         {page === "gettingThere" && (
           <GettingThere

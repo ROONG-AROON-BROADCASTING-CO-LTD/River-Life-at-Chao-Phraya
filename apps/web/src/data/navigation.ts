@@ -4,6 +4,7 @@ export const pagePaths = {
   home: "/",
   event: "/concert",
   gettingThere: "/getting-there",
+  upcoming: "/upcoming-cruises",
   checkout: "/checkout",
   payment: "/payment",
   success: "/success",

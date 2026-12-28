@@ -1,4 +1,5 @@
 import { ArrowRight, CalendarDays, Clock3, MapPin, Ticket } from "lucide-react";
+import OtherCruises from "../cruise/OtherCruises";
 import {
   formatEventDate,
   money,
@@ -10,10 +11,14 @@ import type { Language } from "../../data/i18n";
 export default function EventDetail({
   event,
   onStartCheckout,
+  onBookOther,
+  onShowMore,
   language,
 }: {
   event: EventInfo;
   onStartCheckout: () => void;
+  onBookOther: (sailingId: string) => void;
+  onShowMore: () => void;
   language: Language;
 }) {
   const en = language === "en";
@@ -139,6 +144,12 @@ export default function EventDetail({
           </article>
         </div>
       </section>
+      <OtherCruises
+        language={language}
+        excludeId={event.sailing_id}
+        onBook={onBookOther}
+        onShowMore={onShowMore}
+      />
     </>
   );
 }

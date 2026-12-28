@@ -100,6 +100,7 @@ func TestRouteInventory(t *testing.T) {
 		"GET /api/v1/dashboard/admin/menu-categories":                             true,
 		"POST /api/v1/dashboard/admin/menu-categories":                            true,
 		"POST /api/v1/dashboard/admin/menu-categories/:id/archive":                true,
+		"POST /api/v1/cruise-dynamic/proposal":                                    true,
 		"GET /api/v1/dashboard/admin/table-templates":                             true,
 		"POST /api/v1/dashboard/admin/table-templates":                            true,
 		"DELETE /api/v1/dashboard/admin/table-templates/:id":                      true,

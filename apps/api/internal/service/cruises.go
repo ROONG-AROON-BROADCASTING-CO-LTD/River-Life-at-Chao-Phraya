@@ -80,6 +80,10 @@ type Sailing struct {
 	Verified  bool           `json:"verified"`
 	Extras    []CruiseExtra  `json:"extras"`
 	Concert   CruiseConcert  `json:"concert"`
+	// BookingMode is "fixed" (customers pick tables or chairs) or "dynamic" (customers give a
+	// party size and preferences and the system places them in a section).
+	BookingMode string           `json:"booking_mode"`
+	Sections    []DynamicSection `json:"sections"`
 }
 
 // CruiseConcert is optional text about a concert on board; all fields may be empty.
@@ -110,6 +114,8 @@ type CruiseReservation struct {
 	CustomerName  string           `json:"customer_name"`
 	CustomerPhone string           `json:"customer_phone"`
 	Items         []CruiseLineItem `json:"items"`
+	// Dynamic is set for bookings placed by section; empty for fixed-table bookings.
+	Dynamic *DynamicPlacement `json:"dynamic,omitempty"`
 }
 type CruiseLineItem struct {
 	ID        string `json:"id"`
@@ -136,7 +142,7 @@ func (s *Service) Vessels(ctx context.Context) ([]Vessel, error) {
 	return out, rows.Err()
 }
 func (s *Service) Sailings(ctx context.Context, vessel string, admin bool) ([]Sailing, error) {
-	rows, err := s.DB.Query(ctx, `SELECT s.id,s.vessel_id,s.title,s.departure_at,s.boarding_at,s.pier,s.status,s.revision,s.verified,s.extras,s.concert FROM sailings s JOIN vessels v ON v.id=s.vessel_id WHERE ($1='' OR s.vessel_id=$1) AND ($2 OR (v.active AND s.verified AND s.status='published' AND s.departure_at>now())) ORDER BY s.departure_at NULLS LAST,s.created_at DESC LIMIT 200`, vessel, admin)
+	rows, err := s.DB.Query(ctx, `SELECT s.id,s.vessel_id,s.title,s.departure_at,s.boarding_at,s.pier,s.status,s.revision,s.verified,s.extras,s.concert,s.booking_mode FROM sailings s JOIN vessels v ON v.id=s.vessel_id WHERE ($1='' OR s.vessel_id=$1) AND ($2 OR (v.active AND s.verified AND s.status='published' AND s.departure_at>now())) ORDER BY s.departure_at NULLS LAST,s.created_at DESC LIMIT 200`, vessel, admin)
 	if err != nil {
 		return nil, err
 	}
@@ -144,7 +150,7 @@ func (s *Service) Sailings(ctx context.Context, vessel string, admin bool) ([]Sa
 	for rows.Next() {
 		var v Sailing
 		var extraJSON, concertJSON []byte
-		if err = rows.Scan(&v.ID, &v.VesselID, &v.Title, &v.Departure, &v.Boarding, &v.Pier, &v.Status, &v.Revision, &v.Verified, &extraJSON, &concertJSON); err != nil {
+		if err = rows.Scan(&v.ID, &v.VesselID, &v.Title, &v.Departure, &v.Boarding, &v.Pier, &v.Status, &v.Revision, &v.Verified, &extraJSON, &concertJSON, &v.BookingMode); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -168,6 +174,11 @@ func (s *Service) Sailings(ctx context.Context, vessel string, admin bool) ([]Sa
 	}
 	for i := range out {
 		out[i].Tables = []SailingTable{}
+		if sections, e := loadSections(ctx, s.DB, out[i].ID); e != nil {
+			return nil, e
+		} else {
+			out[i].Sections = sections
+		}
 		r, e := s.DB.Query(ctx, `SELECT t.id,t.deck,t.seats,t.price,NOT EXISTS(SELECT 1 FROM cruise_reservations r WHERE r.sailing_id=t.sailing_id AND t.id=ANY(r.table_ids) AND (r.status='confirmed' OR (r.status='held' AND r.expires_at>now()))),t.x,t.y,t.seat_price,t.max_extra_seats FROM sailing_tables t WHERE t.sailing_id=$1 ORDER BY t.deck,t.id`, out[i].ID)
 		if e != nil {
 			return nil, e
@@ -269,6 +280,16 @@ func validateSailing(v Sailing, now time.Time) bool {
 	if strings.TrimSpace(v.Title) == "" || len(v.Title) > 240 || len(v.Pier) > 240 || len(v.Tables) > 150 || (v.Status != "draft" && v.Status != "published" && v.Status != "closed") {
 		return false
 	}
+	if v.BookingMode == "" {
+		v.BookingMode = "fixed"
+	}
+	if (v.BookingMode != "fixed" && v.BookingMode != "dynamic") || !validDynamicSections(v.Sections, v.Status == "published" && v.BookingMode == "dynamic") {
+		return false
+	}
+	// A sailing sells either fixed tables or dynamic sections, never both.
+	if (v.BookingMode == "dynamic" && len(v.Tables) > 0) || (v.BookingMode == "fixed" && len(v.Sections) > 0) {
+		return false
+	}
 	seen := map[string]bool{}
 	for _, t := range v.Tables {
 		if strings.TrimSpace(t.ID) == "" || len(t.ID) > 20 || strings.Contains(t.ID, ":") || t.SeatPrice < 0 || t.SeatPrice > 100000000 || t.MaxExtraSeats < 0 || t.MaxExtraSeats > 10 || (t.MaxExtraSeats > 0 && t.SeatPrice <= 0) || seen[t.ID] || (t.Deck != "upper" && t.Deck != "lower") || t.Seats < 1 || t.Seats > 20 || t.Price < 1 || t.Price > 100000000 || t.X < 0 || t.X > 1000 || t.Y < 0 || t.Y > 580 {
@@ -296,11 +317,17 @@ func validateSailing(v Sailing, now time.Time) bool {
 		seen[e.ID] = true
 	}
 	if v.Status == "published" {
-		return v.Verified && v.Departure != nil && v.Departure.After(now) && v.Boarding != nil && !v.Boarding.After(*v.Departure) && strings.TrimSpace(v.Pier) != "" && len(v.Tables) > 0
+		return v.Verified && v.Departure != nil && v.Departure.After(now) && v.Boarding != nil && !v.Boarding.After(*v.Departure) && strings.TrimSpace(v.Pier) != "" && (len(v.Tables) > 0 || v.BookingMode == "dynamic")
 	}
 	return true
 }
 func (s *Service) SaveSailing(ctx context.Context, v Sailing, actor string) (Sailing, error) {
+	if v.BookingMode == "" {
+		v.BookingMode = "fixed"
+	}
+	if v.Sections == nil {
+		v.Sections = []DynamicSection{}
+	}
 	if !validateSailing(v, time.Now()) {
 		return v, ErrInvalidSailing
 	}
@@ -335,7 +362,7 @@ func (s *Service) SaveSailing(ctx context.Context, v Sailing, actor string) (Sai
 	if v.ID == "" {
 		v.ID = Token()[:24]
 		v.Revision = 1
-		_, err = tx.Exec(ctx, `INSERT INTO sailings(id,vessel_id,title,departure_at,boarding_at,pier,status,verified,extras,concert) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, v.ID, v.VesselID, v.Title, v.Departure, v.Boarding, v.Pier, v.Status, v.Verified, extraJSON, concertJSON)
+		_, err = tx.Exec(ctx, `INSERT INTO sailings(id,vessel_id,title,departure_at,boarding_at,pier,status,verified,extras,concert,booking_mode) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, v.ID, v.VesselID, v.Title, v.Departure, v.Boarding, v.Pier, v.Status, v.Verified, extraJSON, concertJSON, v.BookingMode)
 	} else {
 		var revision int
 		err = tx.QueryRow(ctx, `SELECT revision FROM sailings WHERE id=$1 FOR UPDATE`, v.ID).Scan(&revision)
@@ -354,13 +381,21 @@ func (s *Service) SaveSailing(ctx context.Context, v Sailing, actor string) (Sai
 			return v, ErrConflict
 		} // Never rewrite a customer's booking terms.
 		v.Revision++
-		_, err = tx.Exec(ctx, `UPDATE sailings SET vessel_id=$2,title=$3,departure_at=$4,boarding_at=$5,pier=$6,status=$7,revision=$8,verified=$9,extras=$10,concert=$11 WHERE id=$1`, v.ID, v.VesselID, v.Title, v.Departure, v.Boarding, v.Pier, v.Status, v.Revision, v.Verified, extraJSON, concertJSON)
+		_, err = tx.Exec(ctx, `UPDATE sailings SET vessel_id=$2,title=$3,departure_at=$4,boarding_at=$5,pier=$6,status=$7,revision=$8,verified=$9,extras=$10,concert=$11,booking_mode=$12 WHERE id=$1`, v.ID, v.VesselID, v.Title, v.Departure, v.Boarding, v.Pier, v.Status, v.Revision, v.Verified, extraJSON, concertJSON, v.BookingMode)
 	}
 	if err != nil {
 		return v, err
 	}
 	if _, err = tx.Exec(ctx, `DELETE FROM sailing_tables WHERE sailing_id=$1`, v.ID); err != nil {
 		return v, err
+	}
+	if _, err = tx.Exec(ctx, `DELETE FROM sailing_sections WHERE sailing_id=$1`, v.ID); err != nil {
+		return v, err
+	}
+	for _, c := range v.Sections {
+		if _, err = tx.Exec(ctx, `INSERT INTO sailing_sections(sailing_id,id,name_th,name_en,deck,side,view,capacity,table_step,max_party,seat_price,sort_order) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, v.ID, c.ID, strings.TrimSpace(c.NameTH), strings.TrimSpace(c.NameEN), c.Deck, c.Side, c.View, c.Capacity, c.TableStep, c.MaxParty, c.SeatPrice, c.SortOrder); err != nil {
+			return v, err
+		}
 	}
 	for _, t := range v.Tables {
 		if _, err = tx.Exec(ctx, `INSERT INTO sailing_tables(sailing_id,id,deck,seats,price,x,y,seat_price,max_extra_seats) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, v.ID, t.ID, t.Deck, t.Seats, t.Price, t.X, t.Y, t.SeatPrice, t.MaxExtraSeats); err != nil {
@@ -374,11 +409,15 @@ func (s *Service) SaveSailing(ctx context.Context, v Sailing, actor string) (Sai
 }
 
 type ReserveCruiseInput struct {
-	SeatIDs       []string               `json:"seat_ids" binding:"max=200,dive,max=24"`
-	SailingID     string                 `json:"sailing_id" binding:"required,max=24"`
-	Tables        []string               `json:"table_ids" binding:"max=30,dive,max=20"`
-	ExtraSeats    map[string]int         `json:"extra_seats" binding:"max=30"`
-	CombineTables bool                   `json:"combine_tables"`
+	SeatIDs       []string       `json:"seat_ids" binding:"max=200,dive,max=24"`
+	SailingID     string         `json:"sailing_id" binding:"required,max=24"`
+	Tables        []string       `json:"table_ids" binding:"max=30,dive,max=20"`
+	ExtraSeats    map[string]int `json:"extra_seats" binding:"max=30"`
+	CombineTables bool           `json:"combine_tables"`
+	// SectionID and ExpectedTable book a dynamic sailing: the server places the party in the
+	// section and refuses if the table it would get is not the one the customer confirmed.
+	SectionID     string                 `json:"section_id" binding:"max=6"`
+	ExpectedTable string                 `json:"expected_table" binding:"max=12"`
 	Guests        int                    `json:"guest_count" binding:"required,min=1,max=200"`
 	ExpectedTotal int                    `json:"expected_total" binding:"required,min=1"`
 	Extras        []CruiseExtraSelection `json:"extras" binding:"max=50,dive"`
@@ -398,6 +437,15 @@ func (s *Service) ReserveCruise(ctx context.Context, in ReserveCruiseInput, user
 
 func (s *Service) reserveCruise(ctx context.Context, in ReserveCruiseInput, user, key, actor string) (CruiseReservation, error) {
 	var out CruiseReservation
+	dynamicMode := in.SectionID != ""
+	if dynamicMode {
+		// The server chooses the table and seats; the customer only confirms the table.
+		if len(in.SeatIDs) > 0 || len(in.Tables) > 0 || len(in.ExtraSeats) > 0 || in.CombineTables || in.ExpectedTable == "" || in.Guests > 20 {
+			return out, ErrConflict
+		}
+	} else if in.ExpectedTable != "" {
+		return out, ErrConflict
+	}
 	if len(in.SeatIDs) > 0 {
 		if len(in.Tables) != 0 || len(in.SeatIDs) != in.Guests || len(in.SeatIDs) > 200 {
 			return out, ErrConflict
@@ -437,7 +485,7 @@ func (s *Service) reserveCruise(ctx context.Context, in ReserveCruiseInput, user
 	if in.CombineTables && (len(in.SeatIDs) > 0 || len(in.Tables) < 2) {
 		return out, ErrConflict
 	}
-	if len(key) < 16 || len(key) > 100 || len(in.Tables) < 1 || len(in.Tables) > 30 || in.Guests < 1 || in.Guests > 200 {
+	if len(key) < 16 || len(key) > 100 || (len(in.Tables) < 1 && !dynamicMode) || len(in.Tables) > 30 || in.Guests < 1 || in.Guests > 200 {
 		return out, ErrConflict
 	}
 	sort.Strings(in.Tables)
@@ -487,7 +535,8 @@ func (s *Service) reserveCruise(ctx context.Context, in ReserveCruiseInput, user
 	}
 	var dep time.Time
 	var extraJSON, terms []byte
-	err = tx.QueryRow(ctx, `SELECT s.departure_at,s.extras,jsonb_build_object('title',s.title,'departure_at',s.departure_at,'boarding_at',s.boarding_at,'pier',s.pier,'vessel',v.name) FROM sailings s JOIN vessels v ON v.id=s.vessel_id WHERE s.id=$1 AND s.status='published' AND s.verified AND s.departure_at>now() AND v.active FOR UPDATE OF s`, in.SailingID).Scan(&dep, &extraJSON, &terms)
+	var bookingMode string
+	err = tx.QueryRow(ctx, `SELECT s.departure_at,s.extras,s.booking_mode,jsonb_build_object('title',s.title,'departure_at',s.departure_at,'boarding_at',s.boarding_at,'pier',s.pier,'vessel',v.name) FROM sailings s JOIN vessels v ON v.id=s.vessel_id WHERE s.id=$1 AND s.status='published' AND s.verified AND s.departure_at>now() AND v.active FOR UPDATE OF s`, in.SailingID).Scan(&dep, &extraJSON, &bookingMode, &terms)
 	if err != nil {
 		return out, err
 	}
@@ -499,14 +548,33 @@ func (s *Service) reserveCruise(ctx context.Context, in ReserveCruiseInput, user
 	if active > 0 || recent >= 3 {
 		return out, ErrConflict
 	}
-	rows, err := tx.Query(ctx, `SELECT id,seats,price,seat_price,max_extra_seats,deck FROM sailing_tables WHERE sailing_id=$1 AND id=ANY($2) ORDER BY id`, in.SailingID, in.Tables)
-	if err != nil {
-		return out, err
+	if dynamicMode != (bookingMode == "dynamic") {
+		return out, ErrConflict // fixed sailings cannot be booked by section, and dynamic ones only by section
 	}
 	seats, total, count, extrasUsed := 0, 0, 0, 0
 	minSeats := 201
 	decks := map[string]bool{}
-	for rows.Next() {
+	var placement *DynamicPlacement
+	var rows pgx.Rows
+	if dynamicMode {
+		p, seatIDs, allocErr := allocateDynamic(ctx, tx, in.SailingID, in.SectionID, in.Guests)
+		if allocErr != nil {
+			return out, allocErr
+		}
+		if p.Table != in.ExpectedTable {
+			return out, ErrConflict // the confirmed table was taken or the layout changed; ask again
+		}
+		placement = &p
+		in.Tables, in.SeatIDs = []string{p.Table}, seatIDs
+		total = p.SeatPrice * in.Guests
+		seats, count, minSeats = in.Guests, 1, in.Guests
+	} else {
+		rows, err = tx.Query(ctx, `SELECT id,seats,price,seat_price,max_extra_seats,deck FROM sailing_tables WHERE sailing_id=$1 AND id=ANY($2) ORDER BY id`, in.SailingID, in.Tables)
+		if err != nil {
+			return out, err
+		}
+	}
+	for rows != nil && rows.Next() {
 		var id string
 		var n, p, seatPrice, maxExtra int
 		var deck string
@@ -545,10 +613,12 @@ func (s *Service) reserveCruise(ctx context.Context, in ReserveCruiseInput, user
 		}
 		count++
 	}
-	err = rows.Err()
-	rows.Close()
-	if err != nil {
-		return out, err
+	if rows != nil {
+		err = rows.Err()
+		rows.Close()
+		if err != nil {
+			return out, err
+		}
 	}
 	if in.CombineTables && len(decks) > 1 {
 		return out, ErrConflict // tables on different decks cannot be set up together
@@ -596,11 +666,15 @@ func (s *Service) reserveCruise(ctx context.Context, in ReserveCruiseInput, user
 		return out, ErrConflict
 	}
 	extraSeatJSON, _ := json.Marshal(in.ExtraSeats)
+	placementJSON, err := marshalPlacement(placement)
+	if err != nil {
+		return out, err
+	}
 	id := Token()[:24]
 	if in.Requests == nil {
 		in.Requests = []string{}
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO cruise_reservations(id,user_id,sailing_id,request_key,request_hash,table_ids,guest_count,total,expires_at,table_total,extras_total,notes,requests,customer_name,customer_phone,terms,seat_ids,extra_seats,combine_tables) VALUES($1,$2,$3,$4,$5,$6,$7,$8,LEAST(now()+interval '15 minutes',$9),$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`, id, user, in.SailingID, key, fingerprint, in.Tables, in.Guests, total, dep, tableTotal, total-tableTotal, in.Notes, in.Requests, in.CustomerName, in.CustomerPhone, terms, in.SeatIDs, extraSeatJSON, in.CombineTables)
+	_, err = tx.Exec(ctx, `INSERT INTO cruise_reservations(id,user_id,sailing_id,request_key,request_hash,table_ids,guest_count,total,expires_at,table_total,extras_total,notes,requests,customer_name,customer_phone,terms,seat_ids,extra_seats,combine_tables,dynamic) VALUES($1,$2,$3,$4,$5,$6,$7,$8,LEAST(now()+interval '15 minutes',$9),$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`, id, user, in.SailingID, key, fingerprint, in.Tables, in.Guests, total, dep, tableTotal, total-tableTotal, in.Notes, in.Requests, in.CustomerName, in.CustomerPhone, terms, in.SeatIDs, extraSeatJSON, in.CombineTables, placementJSON)
 	if err != nil {
 		return out, err
 	}
@@ -620,14 +694,18 @@ func (s *Service) reserveCruise(ctx context.Context, in ReserveCruiseInput, user
 	return s.CruiseReservation(ctx, id, user)
 }
 
-const reservationColumns = `r.id,r.sailing_id,s.title,v.name,s.departure_at,s.pier,r.table_ids,r.guest_count,r.total,CASE WHEN r.status='held' AND r.expires_at<=now() THEN 'expired' ELSE r.status END,r.expires_at,r.table_total,r.extras_total,r.notes,r.requests,r.customer_name,r.customer_phone,COALESCE((SELECT jsonb_agg(jsonb_build_object('id',i.extra_id,'name',i.name,'category',i.category,'quantity',i.quantity,'unit_price',i.unit_price) ORDER BY i.extra_id) FROM cruise_reservation_items i WHERE i.reservation_id=r.id),'[]'::jsonb),r.seat_ids,r.extra_seats,r.combine_tables`
+const reservationColumns = `r.id,r.sailing_id,s.title,v.name,s.departure_at,s.pier,r.table_ids,r.guest_count,r.total,CASE WHEN r.status='held' AND r.expires_at<=now() THEN 'expired' ELSE r.status END,r.expires_at,r.table_total,r.extras_total,r.notes,r.requests,r.customer_name,r.customer_phone,COALESCE((SELECT jsonb_agg(jsonb_build_object('id',i.extra_id,'name',i.name,'category',i.category,'quantity',i.quantity,'unit_price',i.unit_price) ORDER BY i.extra_id) FROM cruise_reservation_items i WHERE i.reservation_id=r.id),'[]'::jsonb),r.seat_ids,r.extra_seats,r.combine_tables,r.dynamic`
 
 func scanReservation(row pgx.Row, extra ...any) (r CruiseReservation, err error) {
-	var items, extraSeats []byte
-	fields := []any{&r.ID, &r.SailingID, &r.Title, &r.Vessel, &r.Departure, &r.Pier, &r.TableIDs, &r.Guests, &r.Total, &r.Status, &r.Expires, &r.TableTotal, &r.ExtrasTotal, &r.Notes, &r.Requests, &r.CustomerName, &r.CustomerPhone, &items, &r.SeatIDs, &extraSeats, &r.CombineTables}
+	var items, extraSeats, placement []byte
+	fields := []any{&r.ID, &r.SailingID, &r.Title, &r.Vessel, &r.Departure, &r.Pier, &r.TableIDs, &r.Guests, &r.Total, &r.Status, &r.Expires, &r.TableTotal, &r.ExtrasTotal, &r.Notes, &r.Requests, &r.CustomerName, &r.CustomerPhone, &items, &r.SeatIDs, &extraSeats, &r.CombineTables, &placement}
 	err = row.Scan(append(fields, extra...)...)
 	if err == nil {
 		err = json.Unmarshal(items, &r.Items)
+	}
+	if err == nil && len(placement) > 0 {
+		r.Dynamic = &DynamicPlacement{}
+		err = json.Unmarshal(placement, r.Dynamic)
 	}
 	if err == nil {
 		r.ExtraSeats = map[string]int{}

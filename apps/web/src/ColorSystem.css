@@ -146,3 +146,68 @@ button:hover,
   background: var(--rl-gold-fill);
   color: var(--rl-on-gold);
 }
+
+/* Form fields: lighter fill and a clear border so they stand apart from the
+   dark panels around them. */
+:root {
+  --rl-field-bg: #23364d;
+  --rl-field-border: #8fa5be;
+}
+:is(
+    .booking-preview,
+    .rx-live-booking,
+    .rx-admin,
+    .staff-workspace,
+    .admin-dashboard,
+    .rl-contact-page,
+    .uc-calendar-wrap
+  )
+  :is(
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
+    select,
+    textarea
+  ) {
+  background-color: var(--rl-field-bg) !important;
+  border: 1px solid var(--rl-field-border) !important;
+  border-radius: 8px;
+  color: var(--rl-text) !important;
+  color-scheme: dark;
+}
+:is(
+    .booking-preview,
+    .rx-live-booking,
+    .rx-admin,
+    .staff-workspace,
+    .admin-dashboard,
+    .auth-dialog,
+    .rl-contact-page
+  )
+  :is(input, select, textarea)::placeholder {
+  color: #aebbcc;
+  opacity: 1;
+}
+:is(
+    .booking-preview,
+    .rx-live-booking,
+    .rx-admin,
+    .staff-workspace,
+    .admin-dashboard,
+    .auth-dialog,
+    .rl-contact-page
+  )
+  :is(input, select, textarea):focus {
+  border-color: var(--rl-gold-fill) !important;
+  box-shadow: 0 0 0 3px rgb(var(--rl-gold-rgb) / 0.35);
+  outline: none;
+}
+:is(.booking-preview, .rx-live-booking, .rx-admin, .staff-workspace, .admin-dashboard, .auth-dialog, .rl-contact-page)
+  :is(input, select, textarea):disabled {
+  background-color: #17222f !important;
+  border-color: #4a5a6e !important;
+  opacity: 0.7;
+}
+
+/* The login dialog already draws its own field border; only lift the fill. */
+.auth-dialog :is(input, select) {
+  background-color: var(--rl-field-bg) !important;
+}

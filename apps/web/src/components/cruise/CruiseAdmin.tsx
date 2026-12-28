@@ -3,6 +3,7 @@ import { api } from "../../data/api";
 import { sailingDate, type Sailing, type Vessel } from "../../data/cruises";
 import type { Language } from "../../data/i18n";
 import AdminSeatingEditor from "./AdminSeatingEditor";
+import DynamicSectionsEditor from "./DynamicSectionsEditor";
 import MenuLibrary, { ImagePicker, type LibraryItem } from "./MenuLibrary";
 import MenuCategoryManager from "./MenuCategoryManager";
 import { builtinCategories, type MenuCategory } from "./menuCategories";
@@ -19,6 +20,8 @@ const fresh = (): Sailing => ({
   verified: false,
   extras: [],
   concert: { title: "", artists: [], description: "" },
+  booking_mode: "fixed",
+  sections: [],
 });
 // Keeps what the admin is typing (including trailing commas) while the sailing
 // stores a clean list.
@@ -68,6 +71,29 @@ export default function CruiseAdmin({ language }: { language: Language }) {
     [categories, setCategories] = useState<MenuCategory[]>(builtinCategories),
     [baseline, setBaseline] = useState(() => JSON.stringify(fresh()));
   const dirty = JSON.stringify(draft) !== baseline;
+  const dynamicMode = draft.booking_mode === "dynamic";
+  // A sailing sells fixed tables or sections, so switching clears the other list.
+  function switchMode(next: "fixed" | "dynamic") {
+    if ((draft.booking_mode ?? "fixed") === next) return;
+    const losing =
+      next === "dynamic" ? draft.tables.length : (draft.sections ?? []).length;
+    if (
+      losing > 0 &&
+      !window.confirm(
+        en
+          ? `Switching removes the ${losing} ${next === "dynamic" ? "table(s)" : "section(s)"} entered so far. Continue?`
+          : `การสลับระบบจะลบ${next === "dynamic" ? "โต๊ะ" : "โซน"}ที่กรอกไว้ ${losing} รายการ ต้องการดำเนินการต่อหรือไม่?`,
+      )
+    )
+      return;
+    setSelectedTable(null);
+    setDraft((previous) => ({
+      ...previous,
+      booking_mode: next,
+      tables: next === "dynamic" ? [] : previous.tables,
+      sections: next === "fixed" ? [] : (previous.sections ?? []),
+    }));
+  }
   // Switching sailings with unsaved edits would silently throw them away.
   function openSailing(next: Sailing) {
     if (
@@ -411,6 +437,41 @@ export default function CruiseAdmin({ language }: { language: Language }) {
               <span className="rx-step-num">2</span>
               {en ? "Confirmed table plan" : "ผังโต๊ะที่ยืนยันแล้ว"}
             </h3>
+            <div className="bp-mode" role="group" aria-label={en ? "Booking system" : "ระบบการจอง"}>
+              {(["fixed", "dynamic"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={(draft.booking_mode ?? "fixed") === value}
+                  onClick={() => switchMode(value)}
+                >
+                  <strong>
+                    {value === "fixed"
+                      ? en ? "Fixed tables" : "โต๊ะคงที่ (ระบบเดิม)"
+                      : en ? "Dynamic sections" : "โซนแบบไดนามิก (ระบบใหม่)"}
+                  </strong>
+                  <small>
+                    {value === "fixed"
+                      ? en
+                        ? "Place each table on the plan; customers pick tables or chairs."
+                        : "วางโต๊ะแต่ละตัวบนผัง ลูกค้าเลือกโต๊ะหรือเก้าอี้เอง"
+                      : en
+                        ? "Set seats per section; customers enter party size and preferences."
+                        : "กำหนดจำนวนที่นั่งต่อโซน ลูกค้าใส่จำนวนคนและความต้องการ ระบบจัดโต๊ะให้"}
+                  </small>
+                </button>
+              ))}
+            </div>
+            {dynamicMode && (
+              <DynamicSectionsEditor
+                sections={draft.sections ?? []}
+                en={en}
+                onChange={(sections) =>
+                  setDraft((previous) => ({ ...previous, sections }))
+                }
+              />
+            )}
+            {!dynamicMode && (<>
             <p>
               {en
                 ? "Do not enter estimated tables as confirmed inventory."
@@ -679,6 +740,7 @@ export default function CruiseAdmin({ language }: { language: Language }) {
                 </button>
               ))}
             </div>
+            </>)}
           </section>
           <section className="rx-step" id="rx-step-menu">
             <h3>
@@ -864,12 +926,20 @@ export default function CruiseAdmin({ language }: { language: Language }) {
                   en ? "Departure time set" : "ตั้งเวลาออกเรือแล้ว",
                 ],
                 [!!draft.pier.trim(), en ? "Pier entered" : "ใส่ท่าเรือแล้ว"],
-                [
-                  draft.tables.length > 0,
-                  en
-                    ? `${draft.tables.length} table(s) on the plan`
-                    : `มี ${draft.tables.length} โต๊ะในผัง`,
-                ],
+                dynamicMode
+                  ? [
+                      (draft.sections ?? []).length > 0 &&
+                        (draft.sections ?? []).every((c) => c.seat_price > 0),
+                      en
+                        ? `${(draft.sections ?? []).length} priced section(s)`
+                        : `มี ${(draft.sections ?? []).length} โซนที่ตั้งราคาแล้ว`,
+                    ]
+                  : [
+                      draft.tables.length > 0,
+                      en
+                        ? `${draft.tables.length} table(s) on the plan`
+                        : `มี ${draft.tables.length} โต๊ะในผัง`,
+                    ],
                 [
                   !!draft.verified,
                   en ? "Details verified" : "ยืนยันข้อมูลแล้ว",

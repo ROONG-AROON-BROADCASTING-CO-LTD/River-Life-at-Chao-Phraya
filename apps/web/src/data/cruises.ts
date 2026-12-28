@@ -48,6 +48,45 @@ export type CruiseConcert = {
   artists: string[];
   description: string;
 };
+export type SectionDeck = "upper" | "lower";
+export type SectionSide = "starboard" | "port" | "center";
+export type SectionView = "" | "stage" | "river" | "city";
+// A bookable area of a dynamic sailing. remaining is computed by the server.
+export type DynamicSection = {
+  id: string;
+  name_th: string;
+  name_en: string;
+  deck: SectionDeck;
+  side: SectionSide;
+  view: SectionView;
+  capacity: number;
+  table_step: 1 | 2;
+  max_party: number;
+  seat_price: number;
+  sort_order: number;
+  remaining?: number;
+};
+export type DynamicPlacement = {
+  section_id: string;
+  name_th: string;
+  name_en: string;
+  deck: SectionDeck;
+  side: SectionSide;
+  view: SectionView;
+  table: string;
+  footprint: number;
+  seat_price: number;
+};
+export type DynamicProposal = {
+  possible: boolean;
+  reason: "" | "no_section" | "party_too_large" | "full";
+  placement?: DynamicPlacement;
+  seat_ids: string[];
+  guests: number;
+  total: number;
+  matches_preference: boolean;
+  alternatives: DynamicSection[];
+};
 export type Sailing = {
   id: string;
   vessel_id: string;
@@ -61,8 +100,12 @@ export type Sailing = {
   verified?: boolean;
   extras?: CruiseExtra[];
   concert?: CruiseConcert;
+  // Missing on older data: treat as "fixed".
+  booking_mode?: "fixed" | "dynamic";
+  sections?: DynamicSection[];
 };
 export type CruiseReservation = {
+  dynamic?: DynamicPlacement;
   seat_ids?: string[];
   extra_seats?: Record<string, number>;
   combine_tables?: boolean;

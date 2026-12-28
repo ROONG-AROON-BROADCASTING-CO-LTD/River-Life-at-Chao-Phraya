@@ -2,7 +2,7 @@
 
 React + TypeScript + Tailwind CSS + MUI · Go Gin · PostgreSQL · Redis.
 
-The cinematic homepage is retained. `/booking` now uses verified Unicorn sailings, server-priced tables and optional food/wine; `/booking-preview` remains a separate demonstration. New sailing data stays in draft until approved. See [cruise system](docs/cruise-system.md) for administration, manual payment verification, ticket/email delivery and remaining launch requirements. No sale dates, prices or inventory are invented or automatically published.
+The cinematic homepage is retained. `/booking` now uses verified Unicorn sailings, server-priced tables and optional food/wine; `/booking-preview` remains a separate demonstration. New sailing data stays in draft until approved. See [cruise system](docs/cruise-system.md) for administration, manual payment verification, ticket/email delivery and remaining launch requirements, the table layout editor and templates, dynamic seat booking and the upcoming cruises calendar. No sale dates, prices or inventory are invented or automatically published.
 
 ## Run locally
 

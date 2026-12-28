@@ -197,6 +197,16 @@ export default function Header({
                 {en ? "Home" : "หน้าแรก"}
               </button>
               <button
+                className={page === "upcoming" ? "active" : ""}
+                onClick={() => {
+                  setOpenNavigationMenu(null);
+                  setMobileMenuOpen(false);
+                  go("upcoming");
+                }}
+              >
+                {en ? "Calendar" : "ปฏิทินรอบเรือ"}
+              </button>
+              <button
                 className={
                   page === "event" ||
                   page === "bookingPreview" ||

@@ -28,6 +28,8 @@ export default function MotionOpening({
   const [frameReady, setFrameReady] = useState(false);
   const [entered, setEntered] = useState(false);
   const [failed, setFailed] = useState(false);
+  const bookButton = useRef<HTMLButtonElement>(null);
+  const [floatingBook, setFloatingBook] = useState(false);
   const [phase, setPhase] = useState<"loading" | "revealing" | "ready">(
     "loading",
   );
@@ -177,6 +179,22 @@ export default function MotionOpening({
       video.pause();
     };
   }, [motion, phase, suspended, failed, saveData]);
+  useEffect(() => {
+    // Once the hero's own "Cruise & book" button has scrolled above the viewport,
+    // show a floating copy so the booking action stays within reach.
+    const button = bookButton.current;
+    if (!button) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setFloatingBook(
+          !entry.isIntersecting && entry.boundingClientRect.top < 0,
+        );
+      },
+      { threshold: 0 },
+    );
+    observer.observe(button);
+    return () => observer.disconnect();
+  }, []);
   const toggle = async () => {
     const video = player.current;
     if (!video) return;
@@ -297,6 +315,7 @@ export default function MotionOpening({
                 {en ? "Begin the journey" : "สำรวจประสบการณ์"}
               </Button>
               <Button
+                ref={bookButton}
                 className="mj-outline"
                 onClick={onBook}
                 endIcon={<ArrowRight size={19} />}
@@ -335,6 +354,14 @@ export default function MotionOpening({
           ) : null}
         </div>
       </section>
+      <button
+        type="button"
+        className={`mj-float-book ${floatingBook ? "is-shown" : ""}`}
+        onClick={onBook}
+      >
+        {en ? "Cruise & book" : "ดูรอบและจอง"}
+        <ArrowRight size={18} />
+      </button>
     </>
   );
 }

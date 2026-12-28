@@ -58,6 +58,16 @@ export function generateMetadata({
         robots: "noindex, nofollow",
         url: `${baseUrl}/booking-preview`,
       };
+    case "upcoming":
+      return {
+        title: en
+          ? "Upcoming cruises & calendar | River Life"
+          : "ปฏิทินและรอบล่องเรือที่กำลังจะมาถึง | River Life",
+        description: en
+          ? "See every upcoming River Life sailing on a calendar, with seats left and prices."
+          : "ดูทุกรอบล่องเรือที่กำลังจะมาถึงบนปฏิทิน พร้อมที่นั่งว่างและราคา",
+        url: `${baseUrl}/upcoming-cruises`,
+      };
     case "gettingThere":
       return {
         title: en

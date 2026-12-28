@@ -85,6 +85,25 @@ func (s *Server) cruiseRoutes(api *gin.RouterGroup) {
 		}
 		c.JSON(200, v)
 	})
+	// Dynamic sailings: "can this party sit here?" Nothing is held; booking re-checks.
+	api.POST("/cruise-dynamic/proposal", s.limiter(60), func(c *gin.Context) {
+		var in struct {
+			SailingID string `json:"sailing_id" binding:"required,max=24"`
+			Guests    int    `json:"guest_count" binding:"required,min=1,max=20"`
+			service.DynamicPreference
+		}
+		if c.ShouldBindJSON(&in) != nil {
+			bad(c)
+			return
+		}
+		c.Header("Cache-Control", "no-store")
+		p, err := s.Service.ProposeDynamicSeats(c.Request.Context(), in.SailingID, in.Guests, in.DynamicPreference)
+		if err != nil {
+			fail(c, err)
+			return
+		}
+		c.JSON(200, p)
+	})
 	api.POST("/cruise-reservations", s.limiter(20), func(c *gin.Context) {
 		user, ok := s.userID(c)
 		if !ok {

@@ -31,6 +31,10 @@ func fail(c *gin.Context, err error) {
 		code = 400
 		msg = err.Error()
 	}
+	if errors.Is(err, service.ErrNotDynamic) {
+		code = 409
+		msg = err.Error()
+	}
 	if errors.Is(err, service.ErrDuplicateTemplate) {
 		code = 409
 		msg = err.Error()

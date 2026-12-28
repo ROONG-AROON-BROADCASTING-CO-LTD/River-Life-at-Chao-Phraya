@@ -17,6 +17,25 @@ export default function RiverJourneyScene({
   const scene = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Lift the floating buttons while the stories are on screen, so they stay clear of the text.
+    const element = stage.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        document.documentElement.classList.toggle(
+          "rl-in-stories",
+          entry.isIntersecting,
+        );
+      },
+      { threshold: 0.2 },
+    );
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      document.documentElement.classList.remove("rl-in-stories");
+    };
+  }, []);
   const images = useRef<(HTMLImageElement | null)[]>([]);
   const [active, setActive] = useState(0);
   const [imageIndex, setImageIndex] = useState(0);

@@ -16,6 +16,24 @@ Log in as a member whose role is `admin`, open `/dashboard`, and use **จัด
 4. Check the data-verification checkbox only after the operator confirms the round, prices, layout and menu. Publishing without it is rejected server-side. The current user has no verified sale data, so leave rounds as drafts.
 5. Staff payment verification is in the same dashboard. Enter the real bank reference and actual amount; affirm that funds were received. References cannot be reused. Do not use this action to simulate paid orders in the customer database. A hold that has expired must be resolved with the customer; do not silently confirm or reassign its tables.
 
+## Table layout editor and templates
+
+The sailing editor's 2D/3D plan snaps tables to a grid. Cell sizes are 10, 20 (default), 30, 40, 50 and 60 units, measured from the corner of the allowed area (X 200–800, Y 110–470). "Show grid" only hides the lines; snapping stays on. Turning "Snap tables to grid" off allows free placement in 1-unit steps and locks the size and show controls. Arrow keys move the selected table one cell, Shift moves five. Grid settings are kept in the browser's localStorage. "Snap all tables to grid" realigns an existing layout.
+
+Admins can save a layout as a template and load it into another sailing (`table_layout_templates`, admin only). A template stores each table's id, deck, seats, price, extra-seat price, extra-seat limit, x and y, and is validated with the same limits as a published sailing. Loading asks for confirmation and replaces the sailing's tables in the editor only; nothing is saved until the sailing is saved. Routes: `GET`/`POST /api/v1/dashboard/admin/table-templates`, `DELETE /api/v1/dashboard/admin/table-templates/:id`. A duplicate name returns 409, an invalid layout 400.
+
+## Dynamic seat booking (alternative to fixed tables)
+
+Each sailing has a `booking_mode`: `fixed` (customers pick a table, as above) or dynamic. Switching mode in step 2 of the sailing editor asks before discarding the other mode's data.
+
+A dynamic sailing is defined by **sections** (deck, side, view). Each section has a seat budget, a price per seat, a maximum party size and a table-size rule. The default rule is "even sizes only": a party of 3 is given a 4-seat table, uses 4 seats of the budget and pays for 3. Section capacities are provisional until the client confirms them. Sections are locked once the sailing has any reservation.
+
+Customer flow: enter the party size and preferred deck/side/view; `POST /api/v1/cruise-dynamic/proposal` reports whether it fits and which position would be given; the customer confirms the position and the 15-minute hold is created through `POST /cruise-reservations` with `section_id` and `expected_table`. The server rechecks capacity, price and table inside the sailing lock. Payment, QR tickets and check-in reuse the fixed-table flow. Tests: `TestDynamicSectionBooking` and `tests/dynamic-booking.spec.ts`.
+
+## Upcoming cruises calendar
+
+`/upcoming-cruises` lists upcoming Unicorn sailings (the only vessel the booking flow handles) with a month calendar in Bangkok time. Days with an open sailing are green, fully sold-out days red, other days grey and not clickable. Availability refreshes every 60 seconds. "Book this sailing" opens `/booking?sailing=<id>`. The concert page (`/concert`) shows the next three other sailings and a "show more" button that opens this page. The calendar is also in the main menu. Tests: `tests/upcoming-cruises.spec.ts`.
+
 ## Delivery and boarding
 
 `/orders` and `/tickets` show the signed-in owner's reservation details, itemised table/extras totals, email delivery states and QR tickets. Other customers cannot read the booking or QR codes. Confirmation records the agreed sailing, product and price snapshot.
@@ -40,6 +58,8 @@ Outstanding launch work: verified sailing/table/menu data, a selected payment ga
 ## Verification
 
 `go test ./...` runs unit/route tests; database tests skip unless `TEST_DATABASE_URL` is set. `TestCruiseDraftPublishReserveAndOwnership` uses its own temporary schema on a **test-only** PostgreSQL database. It checks draft persistence/visibility, publishing, 12 competing reservations, ownership, cancellation, exact retries, changed retries and expiry. Never point full integration tests at customer data.
+
+`tests/seating-grid-templates.spec.ts` covers grid snapping and template save/load.
 
 `TEST_BASE_URL=http://localhost:3100 npx playwright test tests/cruise-explorer.spec.ts --workers=1` verifies hidden drafts, authenticated request bodies/prices, unavailable seats, capacity validation, and draft management using API fixtures.
 

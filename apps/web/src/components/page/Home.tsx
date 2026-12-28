@@ -15,10 +15,12 @@ export default function Home({
   event,
   language,
   onOpenConcert,
+  onBookSailing,
 }: {
   event: EventInfo;
   language: Language;
   onOpenConcert: () => void;
+  onBookSailing: (sailingId: string) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
   useHomeMotion(root);
@@ -30,11 +32,7 @@ export default function Home({
         facts={<CultureFacts event={event} language={language} />}
       />
       <CultureSpaces language={language} />
-      <SailingCalendar
-        event={event}
-        language={language}
-        onOpenConcert={onOpenConcert}
-      />
+      <SailingCalendar language={language} onBook={onBookSailing} />
       <section
         className="home-final-cta culture-container"
         data-home-section="final-cta"

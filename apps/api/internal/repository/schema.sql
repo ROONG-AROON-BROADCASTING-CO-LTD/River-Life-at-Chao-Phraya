@@ -289,3 +289,26 @@ CREATE TABLE IF NOT EXISTS table_layout_templates (
  updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS table_layout_templates_name ON table_layout_templates(lower(btrim(name)));
+
+-- Dynamic booking: the sailing sells seats by section (deck, side, view) instead of fixed
+-- tables. A booking takes a table of its own, sized to the party, from the section's
+-- seat budget. Fixed-table sailings keep booking_mode 'fixed' and are unaffected.
+ALTER TABLE sailings ADD COLUMN IF NOT EXISTS booking_mode text NOT NULL DEFAULT 'fixed' CHECK(booking_mode IN ('fixed','dynamic'));
+CREATE TABLE IF NOT EXISTS sailing_sections (
+ sailing_id text NOT NULL REFERENCES sailings(id),
+ id text NOT NULL CHECK(id ~ '^[A-Z][A-Z0-9]{0,5}$'),
+ name_th text NOT NULL CHECK(char_length(btrim(name_th)) BETWEEN 1 AND 60),
+ name_en text NOT NULL CHECK(char_length(btrim(name_en)) BETWEEN 1 AND 60),
+ deck text NOT NULL CHECK(deck IN ('upper','lower')),
+ side text NOT NULL CHECK(side IN ('starboard','port','center')),
+ view text NOT NULL DEFAULT '' CHECK(view IN ('','stage','river','city')),
+ capacity integer NOT NULL CHECK(capacity BETWEEN 1 AND 400),
+ table_step integer NOT NULL DEFAULT 2 CHECK(table_step IN (1,2)),
+ max_party integer NOT NULL DEFAULT 10 CHECK(max_party BETWEEN 1 AND 20),
+ seat_price integer NOT NULL CHECK(seat_price BETWEEN 0 AND 100000000),
+ sort_order integer NOT NULL DEFAULT 100,
+ PRIMARY KEY(sailing_id,id)
+);
+-- Where a dynamic booking was placed: section, table number and seats used from the budget.
+ALTER TABLE cruise_reservations ADD COLUMN IF NOT EXISTS dynamic jsonb;
+CREATE INDEX IF NOT EXISTS cruise_reservations_dynamic ON cruise_reservations(sailing_id) WHERE dynamic IS NOT NULL;

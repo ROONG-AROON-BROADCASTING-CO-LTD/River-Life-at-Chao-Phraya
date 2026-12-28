@@ -21,6 +21,11 @@ import ExtrasCategoryPicker, {
   type CustomExtraCategory,
 } from "./ExtrasCategoryPicker";
 import { seatLabel, seatList, seatListWithExtras } from "./seatLabel";
+import DynamicSeatFinder, {
+  dynamicSeatText,
+  placementText,
+  type DynamicPlan,
+} from "./DynamicSeatFinder";
 import { categoryName, usePublicMenuCategories } from "./menuCategories";
 import "../../BookingPreview.css";
 
@@ -65,6 +70,8 @@ export default function LiveCruiseBooking({
     [step, setStep] = useState(0);
   // Whole table (one price for the table, optional extra chairs) or individual chairs.
   const [mode, setMode] = useState<"seats" | "table">("seats");
+  // Dynamic sailings: the position the customer confirmed (see DynamicSeatFinder).
+  const [dynamicPlan, setDynamicPlan] = useState<DynamicPlan | null>(null);
   const seatMode = mode === "seats";
   const [extraSeats, setExtraSeats] = useState<Record<string, number>>({});
   // Two or more whole tables can be set up together as one group.
@@ -183,6 +190,7 @@ export default function LiveCruiseBooking({
     return () => clearInterval(timer);
   }, [result]);
   const sailing = sailings.find((s) => s.id === sailingId);
+  const dynamic = sailing?.booking_mode === "dynamic";
   const chosen =
     sailing?.tables.filter((table) =>
       selected.some((id) => id === table.id || id.startsWith(table.id + ":")),
@@ -197,7 +205,9 @@ export default function LiveCruiseBooking({
           0,
           Math.min(extraSeats[table.id] ?? 0, table.max_extra_seats ?? 0),
         );
-  const guests = seatMode
+  const guests = dynamic
+    ? (dynamicPlan?.guests ?? 0)
+    : seatMode
     ? selected.length
     : chosen.reduce((sum, table) => sum + table.seats + extraFor(table), 0);
   const products = sailing?.extras ?? [];
@@ -214,7 +224,9 @@ export default function LiveCruiseBooking({
     th: categoryName(menuCategories, id, false),
     en: categoryName(menuCategories, id, true),
   }));
-  const tableTotal = chosen.reduce(
+  const tableTotal = dynamic
+    ? (dynamicPlan?.total ?? 0)
+    : chosen.reduce(
     (sum, table) =>
       sum +
       (seatMode
@@ -239,7 +251,7 @@ export default function LiveCruiseBooking({
     0,
   );
   const total = tableTotal + extrasTotal;
-  const valid =
+  const fixedValid =
     !!sailing &&
     !loadError &&
     extraChanges.length === 0 &&
@@ -261,6 +273,17 @@ export default function LiveCruiseBooking({
       (item) =>
         item.enabled && quantities[item.id] <= Math.min(10, item.remaining),
     );
+  const valid = dynamic
+    ? !!sailing &&
+      !loadError &&
+      !!dynamicPlan &&
+      dynamicPlan.guests >= 1 &&
+      extraChanges.length === 0 &&
+      selectedExtras.every(
+        (item) =>
+          item.enabled && quantities[item.id] <= Math.min(10, item.remaining),
+      )
+    : fixedValid;
   const move = (next: number) => {
     setStep(next);
     setError("");
@@ -277,14 +300,22 @@ export default function LiveCruiseBooking({
     if (!valid || !name.trim() || busy) return;
     const body = JSON.stringify({
       sailing_id: sailingId,
-      table_ids: seatMode ? [] : [...selected].sort(),
-      combine_tables: combined,
-      extra_seats: Object.fromEntries(
-        chosen
-          .filter((table) => extraFor(table) > 0)
-          .map((table) => [table.id, extraFor(table)]),
-      ),
-      seat_ids: seatMode ? [...selected].sort() : [],
+      table_ids: dynamic || seatMode ? [] : [...selected].sort(),
+      combine_tables: !dynamic && combined,
+      extra_seats: dynamic
+        ? {}
+        : Object.fromEntries(
+            chosen
+              .filter((table) => extraFor(table) > 0)
+              .map((table) => [table.id, extraFor(table)]),
+          ),
+      seat_ids: !dynamic && seatMode ? [...selected].sort() : [],
+      ...(dynamic && dynamicPlan
+        ? {
+            section_id: dynamicPlan.section_id,
+            expected_table: dynamicPlan.table,
+          }
+        : {}),
       guest_count: guests,
       expected_total: total,
       extras: selectedExtras
@@ -366,6 +397,7 @@ export default function LiveCruiseBooking({
         // a new selection, while retaining the guest's contact details and extras.
         move(0);
         attempt.current = null;
+        if (dynamic) setDynamicPlan(null);
         try {
           const data = await api<Sailing[]>("/sailings?vessel=unicorn");
           setSailings(data);
@@ -496,6 +528,10 @@ export default function LiveCruiseBooking({
               <b>{result.id}</b>
               <span>{t("ที่นั่ง", "Seats")}</span>
               <b>
+                {result.dynamic
+                  ? `${placementText(result.dynamic, en)} · ${seatLabel(result.dynamic.table, en)}`
+                  : null}
+                {result.dynamic ? " · " : ""}
                 {seatListWithExtras(
                   result.seat_ids?.length ? result.seat_ids : result.table_ids,
                   result.extra_seats,
@@ -744,6 +780,7 @@ export default function LiveCruiseBooking({
                     value={sailingId}
                     onChange={(e) => {
                       setSailingId(e.target.value);
+                      setDynamicPlan(null);
                       setSelected([]);
                       setExtraSeats({});
                       setCombine(false);
@@ -794,6 +831,19 @@ export default function LiveCruiseBooking({
                         )}
                       </section>
                     )}
+                    {dynamic && (
+                      <DynamicSeatFinder
+                        sailing={sailing}
+                        en={en}
+                        plan={dynamicPlan}
+                        onPlan={(plan) => {
+                          setDynamicPlan(plan);
+                          attempt.current = null;
+                        }}
+                      />
+                    )}
+                    {!dynamic && (
+                      <>
                     <div
                       className="bp-mode"
                       role="group"
@@ -1036,6 +1086,8 @@ export default function LiveCruiseBooking({
                               "Choose tables that are available",
                             )}
                       </p>
+                    )}
+                      </>
                     )}
                   </>
                 )}
@@ -1283,7 +1335,9 @@ export default function LiveCruiseBooking({
                     {sailingDate(sailing?.departure_at ?? null, en)}
                   </p>
                   <p>
-                    {seatListWithExtras(selected, extraSeats, en)}
+                    {dynamicPlan
+                      ? `${placementText(dynamicPlan.placement, en)} · ${dynamicSeatText(dynamicPlan, en)}`
+                      : seatListWithExtras(selected, extraSeats, en)}
                     {combined
                       ? ` · ${t("รวมโต๊ะ", "tables combined")}`
                       : ""} · {guests} {t("คน", "guests")}
@@ -1368,7 +1422,9 @@ export default function LiveCruiseBooking({
                 : t("ยังไม่ได้เลือกรอบ", "Select a sailing")}
             </p>
             <p>
-              {seatListWithExtras(selected, extraSeats, en) || "—"}
+              {dynamicPlan
+                ? `${placementText(dynamicPlan.placement, en)} · ${dynamicSeatText(dynamicPlan, en)}`
+                : seatListWithExtras(selected, extraSeats, en) || "—"}
               {combined ? ` · ${t("รวมโต๊ะ", "tables combined")}` : ""}
             </p>
             <div className="bp-price-rows">
