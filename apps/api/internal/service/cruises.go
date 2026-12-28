@@ -253,7 +253,7 @@ func validateSailing(v Sailing, now time.Time) bool {
 	}
 	seen = map[string]bool{}
 	for _, e := range v.Extras {
-		if e.ID == "" || len(e.ID) > 40 || seen[e.ID] || strings.TrimSpace(e.Name) == "" || len(e.Name) > 200 || len(e.Description) > 1000 || len(e.Image) > 500 || e.Price < 0 || e.Price > 100000000 || e.Stock < 0 || e.Stock > 10000 || (e.Category != "food" && e.Category != "wine") {
+		if e.ID == "" || len(e.ID) > 40 || seen[e.ID] || strings.TrimSpace(e.Name) == "" || len(e.Name) > 200 || len(e.Description) > 1000 || len(e.Image) > 500 || e.Price < 0 || e.Price > 100000000 || e.Stock < 0 || e.Stock > 10000 || !categoryID.MatchString(e.Category) {
 			return false
 		}
 		if e.Image != "" && ((!strings.HasPrefix(e.Image, "/images/") && !strings.HasPrefix(e.Image, "/api/v1/cruise-images/")) || strings.Contains(e.Image, "..")) {
@@ -280,6 +280,17 @@ func (s *Service) SaveSailing(ctx context.Context, v Sailing, actor string) (Sai
 	defer tx.Rollback(ctx)
 	if v.Extras == nil {
 		v.Extras = []CruiseExtra{}
+	}
+	if len(v.Extras) > 0 {
+		known, catErr := s.categoryIDs(ctx)
+		if catErr != nil {
+			return v, catErr
+		}
+		for _, e := range v.Extras {
+			if !known[e.Category] {
+				return v, ErrInvalidSailing
+			}
+		}
 	}
 	extraJSON, _ := json.Marshal(v.Extras)
 	var vessel string

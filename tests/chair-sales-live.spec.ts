@@ -243,7 +243,7 @@ test("single chair + food + wine → manual test confirmation → matching QR ti
     ).toBe(409);
     const adminPage = await staff.newPage();
     adminPage.on("pageerror", (e) => errors.push(e.message));
-    await adminPage.goto("/dashboard");
+    await adminPage.goto("/dashboard#payments");
     const order = adminPage
       .locator(".rx-info")
       .filter({ hasText: r.id })

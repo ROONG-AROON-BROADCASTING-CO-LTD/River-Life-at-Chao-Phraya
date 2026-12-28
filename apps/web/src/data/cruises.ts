@@ -34,7 +34,7 @@ export type SailingTable = {
 export type CruiseExtra = {
   id: string;
   name: string;
-  category: "food" | "wine";
+  category: string;
   description: string;
   image: string;
   price: number;

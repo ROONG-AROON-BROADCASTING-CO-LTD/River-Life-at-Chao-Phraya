@@ -217,7 +217,7 @@ test("real sandbox webhook fulfills once after closing checkout", async ({
     fullPage: true,
   });
   const staffPage = await staff.newPage();
-  await staffPage.goto("/dashboard");
+  await staffPage.goto("/dashboard#payments");
   await staffPage
     .getByRole("button", { name: "ตรวจรายการกับ Omise", exact: true })
     .click();

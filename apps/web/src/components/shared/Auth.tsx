@@ -33,6 +33,7 @@ export default function Auth({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [code, setCode] = useState("");
   const [demoCode, setDemoCode] = useState("");
   const [message, setMessage] = useState("");
@@ -70,6 +71,7 @@ export default function Auth({
   const switchMode = (next: Mode) => {
     setMode(next);
     setSignupStep("details");
+    setConfirmPassword("");
     setCode("");
     setDemoCode("");
     setMessage("");
@@ -128,6 +130,7 @@ export default function Auth({
           : "สมัครสมาชิกสำเร็จแล้ว คุณสามารถใช้บัญชีนี้เข้าสู่ระบบได้ทันที",
       );
       setPassword("");
+      setConfirmPassword("");
       setCode("");
       setDemoCode("");
     } catch (cause) {
@@ -137,6 +140,8 @@ export default function Auth({
     }
   };
 
+  const passwordMismatch =
+    confirmPassword !== "" && password !== confirmPassword;
   const details = (
     <>
       <TextField
@@ -154,6 +159,21 @@ export default function Auth({
         onChange={(event) => setPassword(event.target.value)}
       />
       <TextField
+        label={en ? "Confirm password" : "ยืนยันรหัสผ่าน"}
+        type="password"
+        autoComplete="new-password"
+        value={confirmPassword}
+        onChange={(event) => setConfirmPassword(event.target.value)}
+        error={passwordMismatch}
+        helperText={
+          passwordMismatch
+            ? en
+              ? "Passwords do not match"
+              : "รหัสผ่านไม่ตรงกัน"
+            : ""
+        }
+      />
+      <TextField
         label={en ? "Email" : "อีเมล"}
         type="email"
         autoComplete="email"
@@ -164,7 +184,11 @@ export default function Auth({
         variant="contained"
         onClick={() => void requestOTP()}
         disabled={
-          busy || !email || name.trim().length < 2 || password.length < 8
+          busy ||
+          !email ||
+          name.trim().length < 2 ||
+          password.length < 8 ||
+          password !== confirmPassword
         }
       >
         {en ? "Create account" : "สมัครสมาชิก"}
@@ -215,6 +239,7 @@ export default function Auth({
         onBack={() => {
           setResetOpen(false);
           setPassword("");
+          setConfirmPassword("");
           setError("");
           setMessage("");
         }}
@@ -352,7 +377,8 @@ export default function Auth({
             signupStep === "details" &&
             email &&
             name.trim().length >= 2 &&
-            password.length >= 8
+            password.length >= 8 &&
+            password === confirmPassword
           )
             void requestOTP();
           else if (isSignup && signupStep === "otp" && code.length === 6)

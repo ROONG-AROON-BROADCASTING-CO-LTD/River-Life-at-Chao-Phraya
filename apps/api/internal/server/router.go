@@ -21,6 +21,7 @@ func (s *Server) Router() *gin.Engine {
 	s.cruiseRoutes(api)
 	s.omiseRoutes(api)
 	s.cruiseImageRoutes(api)
+	s.menuRoutes(api)
 	s.contactRoutes(api)
 	s.bookingRoutes(api)
 	s.authRoutes(api)

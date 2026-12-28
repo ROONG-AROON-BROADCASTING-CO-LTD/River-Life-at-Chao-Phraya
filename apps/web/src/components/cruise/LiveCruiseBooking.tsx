@@ -14,7 +14,12 @@ import {
 import type { Language } from "../../data/i18n";
 import DetailedDeckPlan from "./DetailedDeckPlan";
 import BookingPreview from "./BookingPreview";
-import ExtrasCategoryPicker, { extraCategories } from "./ExtrasCategoryPicker";
+import ExtrasCategoryPicker, {
+  enquiryCategoryIds,
+  extraCategories,
+  type CustomExtraCategory,
+} from "./ExtrasCategoryPicker";
+import { categoryName, usePublicMenuCategories } from "./menuCategories";
 import "../../BookingPreview.css";
 
 export default function LiveCruiseBooking({
@@ -177,6 +182,19 @@ export default function LiveCruiseBooking({
       selected.some((id) => id === table.id || id.startsWith(table.id + ":")),
     ) ?? [];
   const products = sailing?.extras ?? [];
+  // Categories an admin created appear only when this sailing sells something in them.
+  const menuCategories = usePublicMenuCategories();
+  const customCategories: CustomExtraCategory[] = [
+    ...new Set(
+      products
+        .map((p) => p.category)
+        .filter((id) => id !== "food" && id !== "wine"),
+    ),
+  ].map((id) => ({
+    id,
+    th: categoryName(menuCategories, id, false),
+    en: categoryName(menuCategories, id, true),
+  }));
   const tableTotal = chosen.reduce(
     (sum, table) =>
       sum +
@@ -836,18 +854,18 @@ export default function LiveCruiseBooking({
                 <ExtrasCategoryPicker
                   language={language}
                   selected={category}
-                  counts={{
-                    food: selectedExtras
-                      .filter((p) => p.category === "food")
-                      .reduce((n, p) => n + quantities[p.id], 0),
-                    wine: selectedExtras
-                      .filter((p) => p.category === "wine")
-                      .reduce((n, p) => n + quantities[p.id], 0),
-                  }}
+                  counts={selectedExtras.reduce<Record<string, number>>(
+                    (sum, p) => ({
+                      ...sum,
+                      [p.category]: (sum[p.category] ?? 0) + quantities[p.id],
+                    }),
+                    {},
+                  )}
+                  custom={customCategories}
                   requests={requests}
                   onSelect={setCategory}
                 />
-                {!["all", "food", "wine"].includes(category) ? (
+                {enquiryCategoryIds.has(category) ? (
                   <div className="bp-enquiry-card">
                     <h3>
                       {en
@@ -902,7 +920,13 @@ export default function LiveCruiseBooking({
                             <span className="bp-extras-eyebrow">
                               {item.category === "wine"
                                 ? t("ไวน์", "Wine")
-                                : t("อาหารพิเศษ", "Special food")}
+                                : item.category === "food"
+                                  ? t("อาหารพิเศษ", "Special food")
+                                  : categoryName(
+                                      menuCategories,
+                                      item.category,
+                                      en,
+                                    )}
                             </span>
                             <strong>
                               {money(item.price)}{" "}

@@ -66,7 +66,7 @@ for (const role of ["admin", "owner"])
         }
         await route.fulfill({ json });
       });
-      await page.goto("/dashboard");
+      await page.goto("/dashboard#team");
       const management = page
         .locator("section")
         .filter({

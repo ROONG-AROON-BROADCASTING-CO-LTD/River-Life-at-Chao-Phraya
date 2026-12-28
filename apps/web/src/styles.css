@@ -5227,3 +5227,9 @@ video {
     gap: 12px;
   }
 }
+
+/* Home intro: blocks page scrolling only while the opening animation plays.
+   Removed on unmount, so a redirect can never leave the page unscrollable. */
+html.rl-intro-lock {
+  overflow: hidden;
+}

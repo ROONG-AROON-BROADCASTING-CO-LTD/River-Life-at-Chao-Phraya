@@ -152,6 +152,12 @@ Dumps older than `BACKUP_KEEP_DAYS` (14) are removed. **Copy
 Backup (to cloud storage or a USB drive). A backup that only lives on the
 same disks doesn't protect you from a failed NAS.
 
+Admin pictures (food, wine) are stored inside the database, so the nightly dump
+already contains them and restoring a dump brings them back. The `uploads`
+folder now only holds payment-slip attachments from the older demo flow. Images
+uploaded by earlier versions are copied into the database automatically the
+first time the new version starts.
+
 Restore (replaces the current data; stop the API first with `sudo docker compose stop api`):
 
 ```bash

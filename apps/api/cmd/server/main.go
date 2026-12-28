@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"riverlife/api/internal/repository"
 	"riverlife/api/internal/server"
 	"riverlife/api/internal/service"
@@ -57,6 +58,13 @@ func main() {
 	if err = bookingService.AutoConfirmReviews(ctx); err != nil {
 		slog.Error("automatic confirmation migration failed")
 		os.Exit(1)
+	}
+	// Older versions kept admin images as files; move them into the database once so
+	// they are included in database backups. Failure is logged, never fatal.
+	if n, importErr := bookingService.ImportLegacyCruiseImages(ctx, filepath.Join(uploadDir, "cruise-images")); importErr != nil {
+		slog.Warn("legacy cruise image import incomplete", "imported", n)
+	} else if n > 0 {
+		slog.Info("legacy cruise images imported", "count", n)
 	}
 	webOrigin := os.Getenv("WEB_ORIGIN")
 	if webOrigin == "" {

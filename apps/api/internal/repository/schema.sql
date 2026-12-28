@@ -218,3 +218,53 @@ CREATE TABLE IF NOT EXISTS cruise_refunds (
  actor_id text NOT NULL REFERENCES users(id), reason text NOT NULL,
  status text NOT NULL DEFAULT 'review', reference text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Admin image library. Images live in PostgreSQL so the nightly pg_dump backs them
+-- up and no extra volume has to be configured. id = SHA-256 of the file, so the same
+-- picture uploaded twice is stored once. Legacy files imported from disk keep their
+-- random 64-hex names as ids so existing /api/v1/cruise-images/ URLs keep working.
+CREATE TABLE IF NOT EXISTS cruise_images (
+ id text PRIMARY KEY CHECK(id ~ '^[a-f0-9]{64}$'),
+ content_type text NOT NULL CHECK(content_type IN ('image/jpeg','image/png','image/webp')),
+ data bytea NOT NULL CHECK(octet_length(data) BETWEEN 1 AND 5242880),
+ original_name text NOT NULL DEFAULT '',
+ created_by text NOT NULL DEFAULT '',
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+-- Reusable food and wine entries. A sailing copies an entry when it is added, so
+-- editing the library never changes the terms of a sailing that already has bookings.
+CREATE TABLE IF NOT EXISTS menu_items (
+ id text PRIMARY KEY CHECK(char_length(id) BETWEEN 1 AND 40),
+ name text NOT NULL CHECK(char_length(btrim(name)) BETWEEN 1 AND 200),
+ description text NOT NULL DEFAULT '' CHECK(char_length(description) <= 1000),
+ category text NOT NULL DEFAULT 'food',
+ image text NOT NULL DEFAULT '' CHECK(char_length(image) <= 500),
+ default_price integer NOT NULL DEFAULT 0 CHECK(default_price BETWEEN 0 AND 100000000),
+ archived boolean NOT NULL DEFAULT false,
+ created_by text NOT NULL DEFAULT '',
+ created_at timestamptz NOT NULL DEFAULT now(),
+ updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS menu_items_unique_name ON menu_items(category, lower(btrim(name))) WHERE NOT archived;
+
+-- Food, wine and any other purchasable menu category an admin creates. Categories
+-- are archived, never deleted, so sailings and reservations that name one stay valid.
+-- The ids all, cake, celebration, decoration and request are reserved for the
+-- customer page's own tiles and are rejected by the API.
+CREATE TABLE IF NOT EXISTS menu_categories (
+ id text PRIMARY KEY CHECK(id ~ '^[a-z0-9][a-z0-9-]{0,39}$'),
+ name_th text NOT NULL CHECK(char_length(btrim(name_th)) BETWEEN 1 AND 60),
+ name_en text NOT NULL CHECK(char_length(btrim(name_en)) BETWEEN 1 AND 60),
+ sort_order integer NOT NULL DEFAULT 100,
+ builtin boolean NOT NULL DEFAULT false,
+ archived boolean NOT NULL DEFAULT false,
+ created_by text NOT NULL DEFAULT '',
+ created_at timestamptz NOT NULL DEFAULT now(),
+ updated_at timestamptz NOT NULL DEFAULT now()
+);
+INSERT INTO menu_categories(id,name_th,name_en,sort_order,builtin) VALUES
+ ('food','อาหารพิเศษ','Special dishes',10,true),
+ ('wine','ไวน์','Wine',20,true)
+ON CONFLICT (id) DO NOTHING;
+CREATE UNIQUE INDEX IF NOT EXISTS menu_categories_unique_en ON menu_categories(lower(btrim(name_en))) WHERE NOT archived;
+CREATE UNIQUE INDEX IF NOT EXISTS menu_categories_unique_th ON menu_categories(lower(btrim(name_th))) WHERE NOT archived;

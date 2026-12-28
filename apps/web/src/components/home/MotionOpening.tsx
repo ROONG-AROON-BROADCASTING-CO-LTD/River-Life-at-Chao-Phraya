@@ -56,8 +56,10 @@ export default function MotionOpening({
     }
     const dialog = loader.current;
     dialog?.showModal();
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    // Lock scrolling with our own class on <html>. Never save/restore body.style:
+    // a MUI dialog that is still closing would leave "hidden" as the "previous"
+    // value and the page could never scroll again after a redirect.
+    document.documentElement.classList.add("rl-intro-lock");
     let disposed = false;
     const began = performance.now();
     let minimum: ReturnType<typeof setTimeout> | undefined;
@@ -94,7 +96,7 @@ export default function MotionOpening({
       clearTimeout(timeout);
       clearTimeout(minimum);
       dialog?.close();
-      document.body.style.overflow = previousOverflow;
+      document.documentElement.classList.remove("rl-intro-lock");
     };
     // Lifecycle deliberately independent of language and live motion preferences.
   }, [dismiss]);
@@ -103,7 +105,7 @@ export default function MotionOpening({
     const timeout = setTimeout(
       () => {
         loader.current?.close();
-        document.body.style.overflow = "";
+        document.documentElement.classList.remove("rl-intro-lock");
         phaseRef.current = "ready";
         setPhase("ready");
         try {

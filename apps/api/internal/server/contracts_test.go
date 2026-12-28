@@ -91,6 +91,14 @@ func TestRouteInventory(t *testing.T) {
 		"POST /api/v1/admin/bookings/:id/decision":                                true,
 		"POST /api/v1/admin/check-in":                                             true,
 		"PATCH /api/v1/admin/zones/:id":                                           true,
+		"GET /api/v1/dashboard/admin/cruises/images":                              true,
+		"GET /api/v1/dashboard/admin/menu-items":                                  true,
+		"POST /api/v1/dashboard/admin/menu-items":                                 true,
+		"POST /api/v1/dashboard/admin/menu-items/:id/archive":                     true,
+		"GET /api/v1/cruise-menu-categories":                                      true,
+		"GET /api/v1/dashboard/admin/menu-categories":                             true,
+		"POST /api/v1/dashboard/admin/menu-categories":                            true,
+		"POST /api/v1/dashboard/admin/menu-categories/:id/archive":                true,
 	}
 	routes := (&Server{}).Router().Routes()
 	if len(routes) != len(want) {
@@ -120,6 +128,10 @@ func TestErrorResponses(t *testing.T) {
 		{"conflict", service.ErrConflict, 409, service.ErrConflict.Error()},
 		{"wrapped conflict", fmt.Errorf("booking: %w", service.ErrConflict), 409, "booking: " + service.ErrConflict.Error()},
 		{"duplicate member", service.ErrMemberAlreadyExists, 409, service.ErrMemberAlreadyExists.Error()},
+		{"duplicate menu item", service.ErrDuplicateMenuItem, 409, service.ErrDuplicateMenuItem.Error()},
+		{"invalid menu item", service.ErrInvalidMenuItem, 400, service.ErrInvalidMenuItem.Error()},
+		{"duplicate category", service.ErrDuplicateCategory, 409, service.ErrDuplicateCategory.Error()},
+		{"invalid category", service.ErrInvalidCategory, 400, service.ErrInvalidCategory.Error()},
 		{"internal", errors.New("private database details"), 500, "ระบบไม่พร้อม กรุณาลองใหม่"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

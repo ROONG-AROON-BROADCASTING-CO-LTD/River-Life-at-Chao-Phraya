@@ -156,18 +156,27 @@ export default function DetailedDeckPlan({
       </div>
       <div className="dp-toolbar">
         <div className="dp-view" aria-label={t("รูปแบบผังโต๊ะ", "Table view")}>
-          <button aria-pressed={view === "map"} onClick={() => setView("map")}>
+          <button
+            type="button"
+            aria-pressed={view === "map"}
+            onClick={() => setView("map")}
+          >
             <Map size={16} />
             {t("ผังละเอียด", "Deck plan")}
           </button>
           <button
+            type="button"
             aria-pressed={view === "list"}
             onClick={() => setView("list")}
           >
             <List size={16} />
             {t("รายการโต๊ะ", "Table list")}
           </button>
-          <button aria-pressed={view === "3d"} onClick={() => setView("3d")}>
+          <button
+            type="button"
+            aria-pressed={view === "3d"}
+            onClick={() => setView("3d")}
+          >
             <Box size={16} />
             {t("เรือ 3D", "Vessel 3D")}
           </button>
@@ -175,6 +184,7 @@ export default function DetailedDeckPlan({
         {view === "map" && (
           <div className="dp-zoom">
             <button
+              type="button"
               aria-label={t("ย่อผัง", "Zoom out")}
               disabled={zoom <= 0.45}
               onClick={() => setZoom((v) => Math.max(0.4, v - 0.2))}
@@ -185,6 +195,7 @@ export default function DetailedDeckPlan({
               {Math.round(zoom * 100)}%
             </output>
             <button
+              type="button"
               aria-label={t("ขยายผัง", "Zoom in")}
               disabled={zoom >= 2}
               onClick={() => setZoom((v) => Math.min(2, v + 0.2))}
@@ -192,6 +203,7 @@ export default function DetailedDeckPlan({
               <Plus size={17} />
             </button>
             <button
+              type="button"
               className="dp-fit"
               aria-label={t("ดูเรือทั้งลำ", "Fit entire vessel")}
               onClick={fit}
@@ -513,6 +525,7 @@ export default function DetailedDeckPlan({
                 )}
               {tables.map((table) => (
                 <button
+                  type="button"
                   className="dp-table"
                   key={table.id}
                   style={{ left: `${table.x / 10}%`, top: `${table.y / 5.8}%` }}
@@ -583,6 +596,7 @@ export default function DetailedDeckPlan({
         <div className="dp-list">
           {tables.map((table) => (
             <button
+              type="button"
               key={table.id}
               disabled={table.unavailable}
               aria-pressed={isSelected(table.id)}
@@ -638,6 +652,7 @@ export default function DetailedDeckPlan({
           </strong>
           {selected.map((id) => (
             <button
+              type="button"
               key={id}
               onClick={() => onToggle(id)}
               aria-label={`${t("นำที่นั่งออก", "Remove seat")} ${id}`}
@@ -658,6 +673,7 @@ export default function DetailedDeckPlan({
       >
         <div className="dp-detail">
           <button
+            type="button"
             className="dp-close"
             aria-label={t("ปิดรายละเอียดโต๊ะ", "Close table details")}
             onClick={() => setDetail(null)}
@@ -715,6 +731,7 @@ export default function DetailedDeckPlan({
                         current.availableSeats.includes(id));
                     return (
                       <button
+                        type="button"
                         key={id}
                         className="bp-secondary"
                         disabled={!available}
@@ -791,6 +808,7 @@ export default function DetailedDeckPlan({
                     )}
               </p>
               <button
+                type="button"
                 className="bp-primary"
                 onClick={() => {
                   if (!seatMode) onToggle(detail.id);

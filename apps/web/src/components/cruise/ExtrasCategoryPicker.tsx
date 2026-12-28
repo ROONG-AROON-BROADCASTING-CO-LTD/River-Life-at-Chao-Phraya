@@ -4,6 +4,7 @@ import {
   Gift,
   MessageSquareText,
   PartyPopper,
+  Tag,
   UtensilsCrossed,
   Wine,
 } from "lucide-react";
@@ -59,14 +60,25 @@ export const extraCategories = [
     icon: MessageSquareText,
   },
 ] as const;
+export type CustomExtraCategory = { id: string; th: string; en: string };
+
+// Ids that open an enquiry instead of a priced list.
+export const enquiryCategoryIds = new Set<string>(
+  extraCategories
+    .filter((c) => c.id !== "food" && c.id !== "wine")
+    .map((c) => c.id),
+);
+
 export default function ExtrasCategoryPicker({
   language,
   selected,
   counts,
   requests,
+  custom = [],
   onSelect,
 }: {
   language: Language;
+  custom?: CustomExtraCategory[];
   selected: string;
   counts: Record<string, number>;
   requests: string[];
@@ -89,7 +101,18 @@ export default function ExtrasCategoryPicker({
         className="bp-category-grid"
         aria-label={en ? "Extra categories" : "หมวดบริการเสริม"}
       >
-        {extraCategories.map(({ icon: Icon, ...item }) => (
+        {[
+          ...extraCategories.slice(0, 2),
+          ...custom.map((c) => ({
+            id: c.id,
+            th: c.th,
+            en: c.en,
+            hint: "เลือกรายการ",
+            hintEn: "Browse items",
+            icon: Tag,
+          })),
+          ...extraCategories.slice(2),
+        ].map(({ icon: Icon, ...item }) => (
           <button
             key={item.id}
             aria-label={en ? item.en : item.th}

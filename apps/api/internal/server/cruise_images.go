@@ -1,32 +1,61 @@
 package server
 
 import (
-	"github.com/gin-gonic/gin"
+	"errors"
 	"io"
 	"net/http"
-	"os"
 	"path/filepath"
 	"regexp"
 	"riverlife/api/internal/service"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5"
 )
 
-var cruiseImageName = regexp.MustCompile(`^[a-f0-9]{64}\.(jpg|png|webp)$`)
+var cruiseImageName = regexp.MustCompile(`^([a-f0-9]{64})\.(jpg|png|webp)$`)
 
 func (s *Server) cruiseImageRoutes(api *gin.RouterGroup) {
 	api.GET("/cruise-images/:name", func(c *gin.Context) {
-		name := c.Param("name")
-		if !cruiseImageName.MatchString(name) {
+		match := cruiseImageName.FindStringSubmatch(c.Param("name"))
+		if match == nil {
 			c.Status(404)
 			return
 		}
 		c.Header("Cache-Control", "public, max-age=31536000, immutable")
 		c.Header("X-Content-Type-Options", "nosniff")
-		c.File(filepath.Join(s.UploadDir, "cruise-images", name))
+		contentType, data, err := s.Service.CruiseImageData(c.Request.Context(), match[1])
+		if errors.Is(err, pgx.ErrNoRows) {
+			// Images from earlier versions that have not been imported yet.
+			c.File(filepath.Join(s.UploadDir, "cruise-images", c.Param("name")))
+			return
+		}
+		if err != nil {
+			fail(c, err)
+			return
+		}
+		etag := `"` + match[1] + `"`
+		c.Header("ETag", etag)
+		if strings.Contains(c.GetHeader("If-None-Match"), etag) {
+			c.Status(http.StatusNotModified)
+			return
+		}
+		c.Data(http.StatusOK, contentType, data)
 	})
-	api.POST("/dashboard/admin/cruises/images", s.requireRole(service.RoleAdmin), s.limiter(20), func(c *gin.Context) {
-		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 6<<20)
+	admin := api.Group("/dashboard/admin/cruises", s.requireRole(service.RoleAdmin))
+	admin.GET("/images", func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
+		images, err := s.Service.ListCruiseImages(c.Request.Context())
+		if err != nil {
+			fail(c, err)
+			return
+		}
+		c.JSON(200, images)
+	})
+	admin.POST("/images", s.limiter(20), func(c *gin.Context) {
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, service.MaxCruiseImageBytes+(1<<20))
 		file, err := c.FormFile("image")
-		if err != nil || file.Size <= 0 || file.Size > 5<<20 {
+		if err != nil || file.Size <= 0 || file.Size > service.MaxCruiseImageBytes {
 			bad(c)
 			return
 		}
@@ -36,48 +65,26 @@ func (s *Server) cruiseImageRoutes(api *gin.RouterGroup) {
 			return
 		}
 		defer src.Close()
-		header := make([]byte, 512)
-		n, err := io.ReadFull(src, header)
-		if err != nil && err != io.ErrUnexpectedEOF {
+		data, err := io.ReadAll(io.LimitReader(src, service.MaxCruiseImageBytes+1))
+		if err != nil || len(data) == 0 || len(data) > service.MaxCruiseImageBytes {
 			bad(c)
 			return
 		}
-		ext := map[string]string{"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}[http.DetectContentType(header[:n])]
-		if ext == "" {
+		contentType := http.DetectContentType(data[:min(len(data), 512)])
+		if contentType != "image/jpeg" && contentType != "image/png" && contentType != "image/webp" {
 			bad(c)
 			return
 		}
-		directory := filepath.Join(s.UploadDir, "cruise-images")
-		if err = os.MkdirAll(directory, 0750); err != nil {
-			fail(c, err)
-			return
-		}
-		name := service.Token() + ext
-		path := filepath.Join(directory, name)
-		dest, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0640)
+		actor, _ := s.userID(c)
+		image, existed, err := s.Service.StoreCruiseImage(c.Request.Context(), data, contentType, file.Filename, actor)
 		if err != nil {
 			fail(c, err)
 			return
 		}
-		ok := false
-		defer func() {
-			_ = dest.Close()
-			if !ok {
-				_ = os.Remove(path)
-			}
-		}()
-		if _, err = dest.Write(header[:n]); err == nil {
-			_, err = io.Copy(dest, src)
+		status := 201
+		if existed {
+			status = 200
 		}
-		if err != nil {
-			fail(c, err)
-			return
-		}
-		if err = dest.Close(); err != nil {
-			fail(c, err)
-			return
-		}
-		ok = true
-		c.JSON(201, gin.H{"url": "/api/v1/cruise-images/" + name})
+		c.JSON(status, gin.H{"url": image.URL, "id": image.ID, "existing": existed, "original_name": image.OriginalName})
 	})
 }

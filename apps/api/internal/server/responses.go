@@ -23,6 +23,22 @@ func fail(c *gin.Context, err error) {
 		code = 400
 		msg = err.Error()
 	}
+	if errors.Is(err, service.ErrDuplicateCategory) || errors.Is(err, service.ErrProtectedCategory) {
+		code = 409
+		msg = err.Error()
+	}
+	if errors.Is(err, service.ErrInvalidCategory) {
+		code = 400
+		msg = err.Error()
+	}
+	if errors.Is(err, service.ErrDuplicateMenuItem) {
+		code = 409
+		msg = err.Error()
+	}
+	if errors.Is(err, service.ErrInvalidMenuItem) {
+		code = 400
+		msg = err.Error()
+	}
 	if errors.Is(err, service.ErrMemberAlreadyExists) {
 		code = 409
 		msg = err.Error()

@@ -1,6 +1,5 @@
 import { sailingEvent } from "./data/sailingEvent";
 import type { Sailing } from "./data/cruises";
-import AdminManagement from "./components/staff/AdminManagement";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
@@ -19,11 +18,7 @@ import ScrollReveal from "./components/shared/ScrollReveal";
 import PageLoading from "./components/shared/PageLoading";
 import Home from "./components/page/Home";
 import EventDetail from "./components/page/EventDetail";
-import CruiseAdmin from "./components/cruise/CruiseAdmin";
-import {
-  CruisePayments,
-  CruiseCheckIn,
-} from "./components/cruise/CruiseOperations";
+import { CruiseCheckIn } from "./components/cruise/CruiseOperations";
 import CruiseOrders from "./components/cruise/CruiseOrders";
 import GettingThere from "./components/page/GettingThere";
 import MyBooking from "./components/page/MyBooking";
@@ -31,7 +26,7 @@ import Payment from "./components/page/Payment";
 import BookingSuccess from "./components/page/BookingSuccess";
 import TicketWallet from "./components/page/TicketWallet";
 import Auth, { type AuthUser } from "./components/shared/Auth";
-import AdminDashboard from "./components/page/AdminDashboard";
+import AdminHub from "./components/page/AdminHub";
 import SalesDashboard from "./components/page/SalesDashboard";
 import OperatorDashboard from "./components/page/OperatorDashboard";
 import {
@@ -405,15 +400,12 @@ export default function App() {
         {page === "dashboard" &&
           isAuthenticated &&
           ["admin", "owner"].includes(profile.role) && (
-            <>
-              <CruiseAdmin language={language} />
-              <AdminManagement
-                language={language}
-                role={profile.role}
-                currentEmail={profile.email}
-              />
-              <CruisePayments language={language} />
-            </>
+            <AdminHub
+              language={language}
+              role={profile.role}
+              currentEmail={profile.email}
+              onSettingsUpdated={() => void loadEvent()}
+            />
           )}
         {page === "tickets" && (
           <CruiseProgrammeContext.Provider value={event ?? defaultProgramme}>
@@ -444,20 +436,6 @@ export default function App() {
             </details>
           </CruiseProgrammeContext.Provider>
         )}
-        {page === "dashboard" &&
-          isAuthenticated &&
-          ["admin", "owner"].includes(profile.role) && (
-            <details className="legacy-booking">
-              <summary>
-                {en ? "Legacy event administration" : "จัดการโปรแกรมสาธิตเดิม"}
-              </summary>
-              <AdminDashboard
-                language={language}
-                currentEmail={profile.email}
-                onSettingsUpdated={() => void loadEvent()}
-              />
-            </details>
-          )}
         {page === "sales" &&
           isAuthenticated &&
           ["sales", "admin", "owner"].includes(profile.role) && (
