@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 var tinyPNG = []byte("\x89PNG\r\n\x1a\n-test-image-bytes-")
@@ -115,5 +116,58 @@ func TestMenuLibraryReuseArchiveAndDuplicates(t *testing.T) {
 	}
 	if err = s.ArchiveMenuItem(ctx, "missing", true); err == nil {
 		t.Fatal("archiving an unknown id must fail")
+	}
+}
+
+// Thai text is three bytes per character; limits are counted in characters so a
+// library entry that is valid there can also be saved on a sailing.
+func TestSailingExtrasCountCharactersNotBytes(t *testing.T) {
+	s := isolatedTableService(t)
+	ctx := context.Background()
+	if _, err := s.DB.Exec(ctx, `INSERT INTO users(id,email,role) VALUES('staff','staff@example.test','admin')`); err != nil {
+		t.Fatal(err)
+	}
+	dep, board := time.Now().Add(48*time.Hour), time.Now().Add(47*time.Hour)
+	extra := CruiseExtra{ID: "e1", Name: strings.Repeat("ก", 100), Description: strings.Repeat("ข", 400), Category: "food", Price: 100, Enabled: true}
+	base := Sailing{VesselID: "unicorn", Title: "Thai text", Status: "draft", Departure: &dep, Boarding: &board, Pier: "QA", Extras: []CruiseExtra{extra}}
+	if _, err := s.SaveSailing(ctx, base, "staff"); err != nil {
+		t.Fatal("100-character Thai name and 400-character description rejected", err)
+	}
+	base.Extras[0].Name = strings.Repeat("ก", 201)
+	if _, err := s.SaveSailing(ctx, base, "staff"); !errors.Is(err, ErrInvalidSailing) {
+		t.Fatal("201-character name accepted", err)
+	}
+}
+
+func TestImportMenuItemsFromSailings(t *testing.T) {
+	s := isolatedTableService(t)
+	ctx := context.Background()
+	if _, err := s.DB.Exec(ctx, `INSERT INTO users(id,email,role) VALUES('staff','staff@example.test','admin')`); err != nil {
+		t.Fatal(err)
+	}
+	dep, board := time.Now().Add(48*time.Hour), time.Now().Add(47*time.Hour)
+	mk := func(title string, extras ...CruiseExtra) {
+		t.Helper()
+		if _, err := s.SaveSailing(ctx, Sailing{VesselID: "unicorn", Title: title, Status: "draft", Departure: &dep, Boarding: &board, Pier: "QA", Extras: extras}, "staff"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mk("Old", CruiseExtra{ID: "a", Name: "Pad Thai", Category: "food", Price: 30000, Enabled: true}, CruiseExtra{ID: "b", Name: "House white", Category: "wine", Price: 90000})
+	time.Sleep(10 * time.Millisecond)
+	mk("New", CruiseExtra{ID: "c", Name: " pad thai ", Category: "food", Price: 35000, Enabled: true}, CruiseExtra{ID: "d", Name: "Mango rice", Category: "food", Price: 12000})
+
+	first, err := s.ImportMenuItemsFromSailings(ctx, "staff")
+	if err != nil || first.Added != 3 || first.Existing != 0 || first.Skipped != 0 {
+		t.Fatalf("first import %+v %v", first, err)
+	}
+	items, _ := s.ListMenuItems(ctx, false)
+	for _, m := range items {
+		if strings.EqualFold(m.Name, "pad thai") && m.DefaultPrice != 35000 {
+			t.Fatalf("newest sailing should set the default price, got %d", m.DefaultPrice)
+		}
+	}
+	again, err := s.ImportMenuItemsFromSailings(ctx, "staff")
+	if err != nil || again.Added != 0 || again.Existing != 3 {
+		t.Fatalf("second import must add nothing: %+v %v", again, err)
 	}
 }

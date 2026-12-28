@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import type { Language } from "../../data/i18n";
+import { seatLabel } from "./seatLabel";
 import {
   previewTables,
   type PreviewDeck,
@@ -657,7 +658,7 @@ export default function DetailedDeckPlan({
               onClick={() => onToggle(id)}
               aria-label={`${t("นำที่นั่งออก", "Remove seat")} ${id}`}
             >
-              {id}
+              {seatLabel(id, language === "en")}
               <X size={13} />
             </button>
           ))}

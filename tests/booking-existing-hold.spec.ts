@@ -114,7 +114,9 @@ test("existing unpaid hold can resume without creating or cancelling another res
   await expect(
     page.getByRole("heading", { name: "ชำระเงิน", exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".payment-order-summary")).toContainText("U01:1");
+  await expect(page.locator(".payment-order-summary")).toContainText(
+    "โต๊ะ U01 ที่นั่ง 1",
+  );
   await page.screenshot({
     path: test.info().outputPath("resumed-payment.png"),
     fullPage: false,
@@ -131,9 +133,11 @@ test("explicitly cancelling the previous hold retains the new chair and allows b
     .getByRole("button", { name: "ยกเลิกรายการเดิมเพื่อจองใหม่", exact: true })
     .click();
   await expect(page.getByLabel("ชื่อผู้จอง *")).toHaveValue("Hold QA");
-  await expect(page.locator(".bp-summary")).toContainText("U01:2");
+  await expect(page.locator(".bp-summary")).toContainText("โต๊ะ U01 ที่นั่ง 2");
   await page.getByRole("button", { name: /^ชำระเงิน ฿/ }).click();
-  await expect(page.locator(".payment-order-summary")).toContainText("U01:2");
+  await expect(page.locator(".payment-order-summary")).toContainText(
+    "โต๊ะ U01 ที่นั่ง 2",
+  );
   expect(state.attempts).toBe(2);
   expect(state.cancellations).toBe(1);
 });

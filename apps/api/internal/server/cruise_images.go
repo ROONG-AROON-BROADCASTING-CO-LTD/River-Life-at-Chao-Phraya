@@ -24,6 +24,13 @@ func (s *Server) cruiseImageRoutes(api *gin.RouterGroup) {
 		}
 		c.Header("Cache-Control", "public, max-age=31536000, immutable")
 		c.Header("X-Content-Type-Options", "nosniff")
+		// The id is the content hash, so a matching validator needs no database read.
+		etag := `"` + match[1] + `"`
+		if strings.Contains(c.GetHeader("If-None-Match"), etag) {
+			c.Header("ETag", etag)
+			c.Status(http.StatusNotModified)
+			return
+		}
 		contentType, data, err := s.Service.CruiseImageData(c.Request.Context(), match[1])
 		if errors.Is(err, pgx.ErrNoRows) {
 			// Images from earlier versions that have not been imported yet.
@@ -34,12 +41,7 @@ func (s *Server) cruiseImageRoutes(api *gin.RouterGroup) {
 			fail(c, err)
 			return
 		}
-		etag := `"` + match[1] + `"`
 		c.Header("ETag", etag)
-		if strings.Contains(c.GetHeader("If-None-Match"), etag) {
-			c.Status(http.StatusNotModified)
-			return
-		}
 		c.Data(http.StatusOK, contentType, data)
 	})
 	admin := api.Group("/dashboard/admin/cruises", s.requireRole(service.RoleAdmin))

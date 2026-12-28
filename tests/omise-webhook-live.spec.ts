@@ -129,7 +129,6 @@ test("real sandbox webhook fulfills once after closing checkout", async ({
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/booking");
   await page.getByLabel("เลือกรอบเดินทาง (เวลาไทย)").selectOption(sailing.id);
-  await page.getByLabel("จำนวนผู้ร่วมเดินทาง").fill("1");
   await page
     .getByRole("button", { name: "เก้าอี้ U01:1", exact: true })
     .click();

@@ -270,7 +270,9 @@ for (const sameChair of [true, false]) {
             `QA buyer ${i + 1}`,
           );
           await pages[i].getByRole("button", { name: /^ชำระเงิน ฿/ }).click();
-          await expect(pages[i].locator(".bp-success")).toContainText("U01:2");
+          await expect(pages[i].locator(".bp-success")).toContainText(
+            "โต๊ะ U01 ที่นั่ง 2",
+          );
           expect(
             sql(
               `SELECT count(*) FROM cruise_reservations WHERE sailing_id='${sailing.id}'`,

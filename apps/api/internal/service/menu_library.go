@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -214,4 +215,60 @@ func (s *Service) ArchiveMenuItem(ctx context.Context, id string, archived bool)
 		return pgx.ErrNoRows
 	}
 	return err
+}
+
+// MenuImportResult says what ImportMenuItemsFromSailings did with the extras it found.
+type MenuImportResult struct {
+	Added    int `json:"added"`
+	Existing int `json:"existing"`
+	Skipped  int `json:"skipped"`
+}
+
+// ImportMenuItemsFromSailings copies every extra already on a sailing into the
+// library, newest sailing first so its price becomes the default. Entries whose
+// name and category are already in the library are left alone, and extras that
+// the library would refuse (for example in a hidden category) are counted as
+// skipped. Sailings themselves are never changed.
+func (s *Service) ImportMenuItemsFromSailings(ctx context.Context, actor string) (MenuImportResult, error) {
+	var result MenuImportResult
+	rows, err := s.DB.Query(ctx, `SELECT extras FROM sailings WHERE jsonb_array_length(extras) > 0 ORDER BY created_at DESC LIMIT 500`)
+	if err != nil {
+		return result, err
+	}
+	var found []CruiseExtra
+	for rows.Next() {
+		var raw []byte
+		if err = rows.Scan(&raw); err != nil {
+			rows.Close()
+			return result, err
+		}
+		var extras []CruiseExtra
+		if json.Unmarshal(raw, &extras) == nil {
+			found = append(found, extras...)
+		}
+	}
+	rows.Close()
+	if err = rows.Err(); err != nil {
+		return result, err
+	}
+	seen := map[string]bool{}
+	for _, e := range found {
+		key := e.Category + "\x00" + strings.ToLower(strings.TrimSpace(e.Name))
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		_, err = s.SaveMenuItem(ctx, MenuItem{Name: e.Name, Description: e.Description, Category: e.Category, Image: e.Image, DefaultPrice: e.Price}, actor)
+		switch {
+		case err == nil:
+			result.Added++
+		case errors.Is(err, ErrDuplicateMenuItem):
+			result.Existing++
+		case errors.Is(err, ErrInvalidMenuItem):
+			result.Skipped++
+		default:
+			return result, err
+		}
+	}
+	return result, nil
 }

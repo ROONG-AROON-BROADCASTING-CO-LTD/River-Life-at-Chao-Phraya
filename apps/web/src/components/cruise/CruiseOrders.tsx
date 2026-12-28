@@ -1,3 +1,4 @@
+import { seatListWithExtras } from "./seatLabel";
 import OmisePayment from "./OmisePayment";
 import { useEffect, useState } from "react";
 import { api, money, statusLabel } from "../../data/api";
@@ -83,8 +84,15 @@ export default function CruiseOrders({ language }: { language: Language }) {
             {sailingDate(r.departure_at, en)} · {cruiseDisplayText(r.pier)}
           </p>
           <p>
-            {(r.seat_ids?.length ? r.seat_ids : r.table_ids).join(", ")} ·{" "}
-            {r.guest_count} {en ? "guests" : "คน"} · {money(r.total)}
+            {seatListWithExtras(
+              r.seat_ids?.length ? r.seat_ids : r.table_ids,
+              r.extra_seats,
+              en,
+            )}
+            {r.combine_tables
+              ? ` · ${en ? "tables combined" : "รวมโต๊ะเข้าด้วยกัน"}`
+              : ""}{" "}
+            · {r.guest_count} {en ? "guests" : "คน"} · {money(r.total)}
           </p>
           <p>
             {r.status === "confirmed"

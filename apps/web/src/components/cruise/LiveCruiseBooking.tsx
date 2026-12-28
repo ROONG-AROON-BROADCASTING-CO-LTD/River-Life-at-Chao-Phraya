@@ -10,6 +10,7 @@ import {
   type Sailing,
   type CruiseReservation,
   type CruiseExtra,
+  type SailingTable,
 } from "../../data/cruises";
 import type { Language } from "../../data/i18n";
 import DetailedDeckPlan from "./DetailedDeckPlan";
@@ -19,6 +20,7 @@ import ExtrasCategoryPicker, {
   extraCategories,
   type CustomExtraCategory,
 } from "./ExtrasCategoryPicker";
+import { seatLabel, seatList, seatListWithExtras } from "./seatLabel";
 import { categoryName, usePublicMenuCategories } from "./menuCategories";
 import "../../BookingPreview.css";
 
@@ -43,7 +45,6 @@ export default function LiveCruiseBooking({
   salesCustomer?: { email: string };
   onSalesReserved?: (reservation: CruiseReservation) => void;
 }) {
-  const seatMode = true;
   const en = language === "en";
   const t = (th: string, english: string) => (en ? english : th);
   const [sailings, setSailings] = useState<Sailing[]>([]),
@@ -60,9 +61,14 @@ export default function LiveCruiseBooking({
       }
     }),
     [selected, setSelected] = useState<string[]>([]),
-    [guests, setGuests] = useState(1),
     [deck, setDeck] = useState<"upper" | "lower">("upper"),
     [step, setStep] = useState(0);
+  // Whole table (one price for the table, optional extra chairs) or individual chairs.
+  const [mode, setMode] = useState<"seats" | "table">("seats");
+  const seatMode = mode === "seats";
+  const [extraSeats, setExtraSeats] = useState<Record<string, number>>({});
+  // Two or more whole tables can be set up together as one group.
+  const [combine, setCombine] = useState(false);
   const [quantities, setQuantities] = useState<Record<string, number>>({}),
     [category, setCategory] = useState("all"),
     [requests, setRequests] = useState<string[]>([]),
@@ -181,6 +187,19 @@ export default function LiveCruiseBooking({
     sailing?.tables.filter((table) =>
       selected.some((id) => id === table.id || id.startsWith(table.id + ":")),
     ) ?? [];
+  // Guests follow the selection: one per chair, or the full capacity of each whole table.
+  const combined = !seatMode && combine && chosen.length >= 2;
+  const sameDeck = new Set(chosen.map((table) => table.deck)).size <= 1;
+  const extraFor = (table: SailingTable) =>
+    seatMode
+      ? 0
+      : Math.max(
+          0,
+          Math.min(extraSeats[table.id] ?? 0, table.max_extra_seats ?? 0),
+        );
+  const guests = seatMode
+    ? selected.length
+    : chosen.reduce((sum, table) => sum + table.seats + extraFor(table), 0);
   const products = sailing?.extras ?? [];
   // Categories an admin created appear only when this sailing sells something in them.
   const menuCategories = usePublicMenuCategories();
@@ -201,7 +220,7 @@ export default function LiveCruiseBooking({
       (seatMode
         ? (table.seat_price ?? 0) *
           selected.filter((id) => id.startsWith(table.id + ":")).length
-        : table.price),
+        : table.price + extraFor(table) * (table.seat_price ?? 0)),
     0,
   );
   const selectedExtras = Object.values(extraQuotes).filter(
@@ -224,6 +243,7 @@ export default function LiveCruiseBooking({
     !!sailing &&
     !loadError &&
     extraChanges.length === 0 &&
+    (!combined || sameDeck) &&
     chosen.length > 0 &&
     (seatMode || chosen.length === selected.length) &&
     selected.length <= (seatMode ? 200 : 30) &&
@@ -235,7 +255,8 @@ export default function LiveCruiseBooking({
     Number.isInteger(guests) &&
     guests >= 1 &&
     guests <= 200 &&
-    chosen.reduce((sum, table) => sum + table.seats, 0) >= guests &&
+    chosen.reduce((sum, table) => sum + table.seats + extraFor(table), 0) >=
+      guests &&
     selectedExtras.every(
       (item) =>
         item.enabled && quantities[item.id] <= Math.min(10, item.remaining),
@@ -257,6 +278,12 @@ export default function LiveCruiseBooking({
     const body = JSON.stringify({
       sailing_id: sailingId,
       table_ids: seatMode ? [] : [...selected].sort(),
+      combine_tables: combined,
+      extra_seats: Object.fromEntries(
+        chosen
+          .filter((table) => extraFor(table) > 0)
+          .map((table) => [table.id, extraFor(table)]),
+      ),
       seat_ids: seatMode ? [...selected].sort() : [],
       guest_count: guests,
       expected_total: total,
@@ -469,10 +496,14 @@ export default function LiveCruiseBooking({
               <b>{result.id}</b>
               <span>{t("ที่นั่ง", "Seats")}</span>
               <b>
-                {(result.seat_ids?.length
-                  ? result.seat_ids
-                  : result.table_ids
-                ).join(", ")}
+                {seatListWithExtras(
+                  result.seat_ids?.length ? result.seat_ids : result.table_ids,
+                  result.extra_seats,
+                  en,
+                )}
+                {result.combine_tables
+                  ? ` · ${t("รวมโต๊ะ", "tables combined")}`
+                  : ""}
               </b>
               <span>{t("รอบเรือ", "Sailing")}</span>
               <b>{cruiseDisplayText(result.title)}</b>
@@ -611,10 +642,16 @@ export default function LiveCruiseBooking({
         >
           <h2>{t("รายการรอชำระเดิม", "Existing unpaid reservation")}</h2>
           <p>
-            {(existingHold.seat_ids?.length
-              ? existingHold.seat_ids
-              : existingHold.table_ids
-            ).join(", ")}
+            {seatListWithExtras(
+              existingHold.seat_ids?.length
+                ? existingHold.seat_ids
+                : existingHold.table_ids,
+              existingHold.extra_seats,
+              en,
+            )}
+            {existingHold.combine_tables
+              ? ` · ${t("รวมโต๊ะ", "tables combined")}`
+              : ""}
             {" · "}
             {money(existingHold.total)}
           </p>
@@ -708,6 +745,8 @@ export default function LiveCruiseBooking({
                     onChange={(e) => {
                       setSailingId(e.target.value);
                       setSelected([]);
+                      setExtraSeats({});
+                      setCombine(false);
                       setQuantities({});
                       setExtraQuotes({});
                       attempt.current = null;
@@ -731,18 +770,82 @@ export default function LiveCruiseBooking({
                       {t("ขึ้นเรือ", "Boarding")}{" "}
                       {sailingDate(sailing.boarding_at, en)}
                     </p>
-                    <label className="bp-notes" htmlFor="sale-guests">
-                      {t("จำนวนผู้ร่วมเดินทาง", "Guests")}
-                      <input
-                        id="sale-guests"
-                        className="sale-select"
-                        type="number"
-                        min={1}
-                        max={200}
-                        value={guests}
-                        onChange={(e) => setGuests(Number(e.target.value))}
-                      />
-                    </label>
+                    {(sailing.concert?.title ||
+                      sailing.concert?.description ||
+                      sailing.concert?.artists?.length) && (
+                      <section
+                        className="bp-concert"
+                        aria-labelledby="bp-concert-title"
+                      >
+                        <span className="bp-extras-eyebrow">
+                          {t("คอนเสิร์ตบนเรือ", "CONCERT ON BOARD")}
+                        </span>
+                        <h2 id="bp-concert-title">
+                          {sailing.concert?.title ||
+                            t("เกี่ยวกับคอนเสิร์ต", "About the concert")}
+                        </h2>
+                        {!!sailing.concert?.artists?.length && (
+                          <p className="bp-concert-artists">
+                            {sailing.concert.artists.join(" · ")}
+                          </p>
+                        )}
+                        {sailing.concert?.description && (
+                          <p>{sailing.concert.description}</p>
+                        )}
+                      </section>
+                    )}
+                    <div
+                      className="bp-mode"
+                      role="group"
+                      aria-label={t(
+                        "รูปแบบการจอง",
+                        "How would you like to book?",
+                      )}
+                    >
+                      {(["seats", "table"] as const).map((value) => (
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={mode === value}
+                          onClick={() => {
+                            if (mode === value) return;
+                            setMode(value);
+                            setSelected([]);
+                            setExtraSeats({});
+                            setCombine(false);
+                            attempt.current = null;
+                          }}
+                        >
+                          <strong>
+                            {value === "seats"
+                              ? t("เลือกเป็นที่นั่ง", "Choose seats")
+                              : t("จองทั้งโต๊ะ", "Book a whole table")}
+                          </strong>
+                          <small>
+                            {value === "seats"
+                              ? t(
+                                  "จ่ายตามจำนวนเก้าอี้ อาจนั่งร่วมโต๊ะกับท่านอื่น",
+                                  "Pay per chair · may share a table",
+                                )
+                              : t(
+                                  "ได้ทั้งโต๊ะเป็นของคุณ เพิ่มเก้าอี้ได้ถ้าโต๊ะเปิดให้",
+                                  "The whole table is yours · add extra chairs where offered",
+                                )}
+                          </small>
+                        </button>
+                      ))}
+                    </div>
+                    <p className="bp-muted" role="status">
+                      {guests > 0
+                        ? t(
+                            `ผู้ร่วมเดินทาง ${guests} คน (ตามที่นั่งที่เลือก)`,
+                            `${guests} guest${guests === 1 ? "" : "s"} (from your selected seats)`,
+                          )
+                        : t(
+                            "จำนวนผู้ร่วมเดินทางจะคำนวณจากที่นั่งที่เลือก",
+                            "Guests are counted from the seats you choose",
+                          )}
+                    </p>
                     <div className="bp-table-heading">
                       <h2>{t("เลือกที่นั่ง", "Choose seats")}</h2>
                       <div className="bp-decks">
@@ -760,10 +863,15 @@ export default function LiveCruiseBooking({
                       </div>
                     </div>
                     <p className="bp-muted">
-                      {t(
-                        "เลือกเก้าอี้ที่ต้องการ · คิดราคาตามจำนวนที่นั่ง",
-                        "Choose your chairs · Pay per seat",
-                      )}
+                      {seatMode
+                        ? t(
+                            "เลือกเก้าอี้ที่ต้องการ · คิดราคาตามจำนวนที่นั่ง",
+                            "Choose your chairs · Pay per seat",
+                          )
+                        : t(
+                            "แตะโต๊ะที่ว่างเพื่อจองทั้งโต๊ะ · ราคาต่อโต๊ะ",
+                            "Tap an available table to book all of it · priced per table",
+                          )}
                     </p>
                     {seatMode && (
                       <p>
@@ -801,12 +909,132 @@ export default function LiveCruiseBooking({
                         nearStage: (table.x ?? 0) < 350,
                       }))}
                     />
+                    {!seatMode && chosen.length > 0 && (
+                      <div
+                        className="bp-extra-seats"
+                        aria-label={t("เพิ่มที่นั่งในโต๊ะ", "Extra seats")}
+                      >
+                        {chosen.map((table) => {
+                          const max = table.max_extra_seats ?? 0;
+                          const n = extraFor(table);
+                          return (
+                            <div key={table.id}>
+                              <strong>
+                                {seatListWithExtras([table.id], {}, en)}
+                              </strong>
+                              <span>
+                                {table.seats} {t("ที่นั่ง", "seats")} ·{" "}
+                                {money(table.price)}
+                              </span>
+                              {max > 0 && (table.seat_price ?? 0) > 0 ? (
+                                <div className="bp-quantity">
+                                  <span>
+                                    {t("เพิ่มที่นั่ง", "Extra seats")} +
+                                    {money(table.seat_price ?? 0)}{" "}
+                                    {t("/ ที่นั่ง", "each")} ·{" "}
+                                    {t("สูงสุด", "up to")} {max}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    aria-label={`${t("ลดที่นั่งเพิ่ม", "Fewer extra seats")} ${seatLabel(table.id, en)}`}
+                                    disabled={n === 0}
+                                    onClick={() =>
+                                      setExtraSeats((prev) => ({
+                                        ...prev,
+                                        [table.id]: Math.max(0, n - 1),
+                                      }))
+                                    }
+                                  >
+                                    −
+                                  </button>
+                                  <output>{n}</output>
+                                  <button
+                                    type="button"
+                                    aria-label={`${t("เพิ่มที่นั่งเพิ่ม", "More extra seats")} ${seatLabel(table.id, en)}`}
+                                    disabled={n >= max}
+                                    onClick={() =>
+                                      setExtraSeats((prev) => ({
+                                        ...prev,
+                                        [table.id]: Math.min(max, n + 1),
+                                      }))
+                                    }
+                                  >
+                                    +
+                                  </button>
+                                </div>
+                              ) : (
+                                <small>
+                                  {t(
+                                    "โต๊ะนี้ไม่เปิดให้เพิ่มที่นั่ง",
+                                    "Extra seats are not offered at this table",
+                                  )}
+                                </small>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {!seatMode && chosen.length >= 2 && (
+                      <fieldset className="bp-combine">
+                        <legend>
+                          {t(
+                            "คุณจองหลายโต๊ะ ต้องการจัดอย่างไร",
+                            "You booked several tables. How should we set them up?",
+                          )}
+                        </legend>
+                        {[false, true].map((value) => (
+                          <label key={String(value)}>
+                            <input
+                              type="radio"
+                              name="combine-tables"
+                              checked={combine === value}
+                              onChange={() => setCombine(value)}
+                            />
+                            <span>
+                              <strong>
+                                {value
+                                  ? t(
+                                      "รวมโต๊ะเป็นกลุ่มเดียว",
+                                      "Combine into one group",
+                                    )
+                                  : t("แยกโต๊ะ", "Keep tables separate")}
+                              </strong>
+                              <small>
+                                {value
+                                  ? t(
+                                      "จัดโต๊ะติดกันให้นั่งรวมกลุ่ม (ต้องอยู่ชั้นเดียวกัน) ราคาไม่เปลี่ยน",
+                                      "Tables are set up side by side so you sit as one party (same deck only). The price does not change.",
+                                    )
+                                  : t(
+                                      "แต่ละโต๊ะตั้งแยกกันตามผัง",
+                                      "Each table stays where it is on the plan.",
+                                    )}
+                              </small>
+                            </span>
+                          </label>
+                        ))}
+                        {combine && !sameDeck && (
+                          <p className="bp-error" role="alert">
+                            {t(
+                              "โต๊ะที่รวมกันต้องอยู่ชั้นเดียวกัน กรุณาเลือกโต๊ะบนชั้นเดียวกัน หรือเลือกแยกโต๊ะ",
+                              "Combined tables must be on the same deck. Pick tables on one deck, or keep them separate.",
+                            )}
+                          </p>
+                        )}
+                      </fieldset>
+                    )}
                     {chosen.length > 0 && !valid && (
                       <p className="bp-error" role="alert">
-                        {t(
-                          "กรุณาเลือกเก้าอี้ว่างให้ตรงจำนวนผู้เดินทาง",
-                          "Choose available chairs to match your guest count",
-                        )}
+                        {seatMode
+                          ? t(
+                              "กรุณาเลือกเก้าอี้ว่างให้ตรงจำนวนผู้เดินทาง",
+                              "Choose available chairs to match your guest count",
+                            )
+                          : t(
+                              "กรุณาเลือกโต๊ะที่ว่าง",
+                              "Choose tables that are available",
+                            )}
                       </p>
                     )}
                   </>
@@ -1055,7 +1283,10 @@ export default function LiveCruiseBooking({
                     {sailingDate(sailing?.departure_at ?? null, en)}
                   </p>
                   <p>
-                    {selected.join(", ")} · {guests} {t("คน", "guests")}
+                    {seatListWithExtras(selected, extraSeats, en)}
+                    {combined
+                      ? ` · ${t("รวมโต๊ะ", "tables combined")}`
+                      : ""} · {guests} {t("คน", "guests")}
                   </p>
                   <button className="bp-text-button" onClick={() => move(0)}>
                     {t("แก้ไขที่นั่ง", "Edit seats")}
@@ -1136,7 +1367,10 @@ export default function LiveCruiseBooking({
                 ? sailingDate(sailing.departure_at, en)
                 : t("ยังไม่ได้เลือกรอบ", "Select a sailing")}
             </p>
-            <p>{selected.join(", ") || "—"}</p>
+            <p>
+              {seatListWithExtras(selected, extraSeats, en) || "—"}
+              {combined ? ` · ${t("รวมโต๊ะ", "tables combined")}` : ""}
+            </p>
             <div className="bp-price-rows">
               <div>
                 <span>{t("ค่าที่นั่ง", "Seat fare")}</span>

@@ -175,10 +175,6 @@ for (const width of [390, 1440]) {
     });
     await page.goto("/booking");
     await page.getByLabel("เลือกรอบเดินทาง (เวลาไทย)").selectOption(sailing.id);
-    await expect(
-      page.getByRole("button", { name: "จองทั้งโต๊ะ", exact: true }),
-    ).toHaveCount(0);
-    await page.getByLabel("จำนวนผู้ร่วมเดินทาง").fill("5");
     for (const n of [1, 2, 3])
       await page
         .getByRole("button", { name: `เก้าอี้ A1:${n}`, exact: true })
@@ -186,12 +182,13 @@ for (const width of [390, 1440]) {
     const next = page
       .locator(".bp-summary")
       .getByRole("button", { name: "ถัดไป", exact: true });
-    await expect(next).toBeDisabled();
+    // Guests follow the chairs chosen; there is no separate guest field.
+    await expect(page.getByLabel("จำนวนผู้ร่วมเดินทาง")).toHaveCount(0);
+    await expect(next).toBeEnabled();
     await page.getByRole("button", { name: "ชั้นล่าง", exact: true }).click();
     await expect(
       page.getByRole("button", { name: "โต๊ะ B1", exact: true }),
     ).toBeDisabled();
-    await page.getByLabel("จำนวนผู้ร่วมเดินทาง").fill("3");
     await next.click();
     await page.getByLabel("ชื่อผู้จอง *").fill("QA Guest");
     await page.getByRole("button", { name: /^ชำระเงิน ฿/ }).click();
@@ -202,6 +199,8 @@ for (const width of [390, 1440]) {
       sailing_id: sailing.id,
       table_ids: [],
       seat_ids: ["A1:1", "A1:2", "A1:3"],
+      combine_tables: false,
+      extra_seats: {},
       guest_count: 3,
       expected_total: 600000,
       extras: [],

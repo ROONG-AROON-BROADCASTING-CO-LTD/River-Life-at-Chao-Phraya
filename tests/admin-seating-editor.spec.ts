@@ -105,7 +105,8 @@ test("admin drags tables on the plan and previews the customer view", async ({
   // Keyboard nudge.
   await u01.focus();
   await page.keyboard.press("ArrowLeft");
-  await expect(u01).toHaveAttribute("aria-label", new RegExp(`X ${x - 10},`));
+  // The default grid is 20 units wide, so one arrow press is one grid cell.
+  await expect(u01).toHaveAttribute("aria-label", new RegExp(`X ${x - 20},`));
 
   // Deck switch only lists that deck's tables.
   await page

@@ -103,6 +103,8 @@ for (const change of ["price", "removed", "stock", "disabled"] as const) {
     }
     await expect(notice).toHaveCount(0);
     await expect(pay).toBeEnabled();
-    await expect(page.locator(".bp-summary")).toContainText("U01:1");
+    await expect(page.locator(".bp-summary")).toContainText(
+      "โต๊ะ U01 ที่นั่ง 1",
+    );
   });
 }

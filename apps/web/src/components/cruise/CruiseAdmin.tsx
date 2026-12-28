@@ -18,7 +18,37 @@ const fresh = (): Sailing => ({
   tables: [],
   verified: false,
   extras: [],
+  concert: { title: "", artists: [], description: "" },
 });
+// Keeps what the admin is typing (including trailing commas) while the sailing
+// stores a clean list.
+function ArtistsInput({
+  id,
+  value,
+  onChange,
+}: {
+  id: string;
+  value: string[];
+  onChange: (artists: string[]) => void;
+}) {
+  const [text, setText] = useState(value.join(", "));
+  return (
+    <input
+      id={id}
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange(
+          e.target.value
+            .split(",")
+            .map((name) => name.trim())
+            .filter(Boolean)
+            .slice(0, 12),
+        );
+      }}
+    />
+  );
+}
 const localDate = (v: string | null) =>
   v
     ? new Date(new Date(v).getTime() + 7 * 3600000).toISOString().slice(0, 16)
@@ -141,6 +171,15 @@ export default function CruiseAdmin({ language }: { language: Language }) {
       setError(e instanceof Error ? e.message : "Unable to save to library");
     }
   }
+  // Tables come in any size from 1 to 20 seats; these are the usual ones.
+  const addTable = (seats: number) =>
+    setDraft((previous) => ({
+      ...previous,
+      tables: [
+        ...previous.tables,
+        { id: "", deck: "upper", seats, price: 0, available: true },
+      ],
+    }));
   const addFromLibrary = (item: LibraryItem) =>
     setDraft((previous) => ({
       ...previous,
@@ -302,6 +341,70 @@ export default function CruiseAdmin({ language }: { language: Language }) {
               </option>
               <option value="closed">{en ? "Closed" : "ปิดรับจอง"}</option>
             </select>
+            <fieldset className="rx-concert">
+              <legend>
+                {en ? "Concert on board (optional)" : "คอนเสิร์ตบนเรือ (ถ้ามี)"}
+              </legend>
+              <p>
+                {en
+                  ? "Leave empty if there is no concert. Customers see this on the booking page."
+                  : "ไม่มีคอนเสิร์ตให้เว้นว่าง ลูกค้าจะเห็นข้อมูลนี้ในหน้าจอง"}
+              </p>
+              <label htmlFor="admin-concert-title">
+                {en ? "Concert title" : "ชื่อคอนเสิร์ต"}
+              </label>
+              <input
+                id="admin-concert-title"
+                maxLength={120}
+                value={draft.concert?.title ?? ""}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    concert: {
+                      title: e.target.value,
+                      artists: draft.concert?.artists ?? [],
+                      description: draft.concert?.description ?? "",
+                    },
+                  })
+                }
+              />
+              <label htmlFor="admin-concert-artists">
+                {en ? "Artists (comma separated)" : "ศิลปิน (คั่นด้วยจุลภาค)"}
+              </label>
+              <ArtistsInput
+                key={draft.id || "new"}
+                id="admin-concert-artists"
+                value={draft.concert?.artists ?? []}
+                onChange={(artists) =>
+                  setDraft({
+                    ...draft,
+                    concert: {
+                      title: draft.concert?.title ?? "",
+                      artists,
+                      description: draft.concert?.description ?? "",
+                    },
+                  })
+                }
+              />
+              <label htmlFor="admin-concert-description">
+                {en ? "About the concert" : "รายละเอียดคอนเสิร์ต"}
+              </label>
+              <textarea
+                id="admin-concert-description"
+                maxLength={2000}
+                value={draft.concert?.description ?? ""}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    concert: {
+                      title: draft.concert?.title ?? "",
+                      artists: draft.concert?.artists ?? [],
+                      description: e.target.value,
+                    },
+                  })
+                }
+              />
+            </fieldset>
           </section>
           <section className="rx-step" id="rx-step-seating">
             <h3>
@@ -314,6 +417,10 @@ export default function CruiseAdmin({ language }: { language: Language }) {
                 : "กรอกเฉพาะโต๊ะที่ยืนยันแล้ว ไม่ใช้จำนวนโต๊ะประมาณการเปิดรับจอง"}
             </p>
             <AdminSeatingEditor
+              onReplaceTables={(tables) => {
+                setSelectedTable(null);
+                setDraft((previous) => ({ ...previous, tables }));
+              }}
               tables={draft.tables}
               language={language}
               selected={selectedTable}
@@ -457,6 +564,64 @@ export default function CruiseAdmin({ language }: { language: Language }) {
                     }
                   />
                 </label>
+                <label className="rx-check">
+                  <input
+                    type="checkbox"
+                    aria-label={`Table ${i + 1} allow extra seats`}
+                    disabled={(t.seat_price ?? 0) <= 0}
+                    checked={(t.max_extra_seats ?? 0) > 0}
+                    onChange={(e) =>
+                      setDraft({
+                        ...draft,
+                        tables: draft.tables.map((v, j) =>
+                          j === i
+                            ? {
+                                ...v,
+                                max_extra_seats: e.target.checked ? 2 : 0,
+                              }
+                            : v,
+                        ),
+                      })
+                    }
+                  />
+                  {(t.seat_price ?? 0) > 0
+                    ? en
+                      ? "Customers may add extra seats at this table"
+                      : "ลูกค้าเพิ่มที่นั่งที่โต๊ะนี้ได้"
+                    : en
+                      ? "Extra seats: set a chair price first"
+                      : "เพิ่มที่นั่งไม่ได้: ตั้งราคาเก้าอี้ก่อน"}
+                </label>
+                {(t.max_extra_seats ?? 0) > 0 && (
+                  <label>
+                    {en
+                      ? "Most extra seats (each costs the chair price)"
+                      : "เพิ่มได้สูงสุดกี่ที่นั่ง (คิดตามราคาเก้าอี้)"}
+                    <input
+                      aria-label={`Table ${i + 1} max extra seats`}
+                      type="number"
+                      min={1}
+                      max={10}
+                      value={t.max_extra_seats ?? 0}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          tables: draft.tables.map((v, j) =>
+                            j === i
+                              ? {
+                                  ...v,
+                                  max_extra_seats: Math.min(
+                                    10,
+                                    Math.max(1, Number(e.target.value)),
+                                  ),
+                                }
+                              : v,
+                          ),
+                        })
+                      }
+                    />
+                  </label>
+                )}
                 <label>
                   {en ? "THB / table" : "บาท / โต๊ะ"}
                   <input
@@ -495,27 +660,25 @@ export default function CruiseAdmin({ language }: { language: Language }) {
                 </button>
               </fieldset>
             ))}
-            <button
-              type="button"
-              disabled={draft.tables.length >= 150}
-              onClick={() =>
-                setDraft({
-                  ...draft,
-                  tables: [
-                    ...draft.tables,
-                    {
-                      id: "",
-                      deck: "upper",
-                      seats: 4,
-                      price: 0,
-                      available: true,
-                    },
-                  ],
-                })
-              }
-            >
-              {en ? "Add table" : "เพิ่มโต๊ะ"}
-            </button>
+            <div className="rx-add-table">
+              <button
+                type="button"
+                disabled={draft.tables.length >= 150}
+                onClick={() => addTable(4)}
+              >
+                {en ? "Add table" : "เพิ่มโต๊ะ"}
+              </button>
+              {[2, 6, 8, 10].map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  disabled={draft.tables.length >= 150}
+                  onClick={() => addTable(size)}
+                >
+                  {en ? `Add ${size}-seat table` : `เพิ่มโต๊ะ ${size} ที่นั่ง`}
+                </button>
+              ))}
+            </div>
           </section>
           <section className="rx-step" id="rx-step-menu">
             <h3>

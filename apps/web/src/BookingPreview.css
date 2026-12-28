@@ -1258,3 +1258,96 @@
     transition: none !important;
   }
 }
+
+/* Booking mode, extra seats and concert */
+.bp-mode {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0;
+}
+.bp-mode button {
+  display: grid;
+  gap: 4px;
+  min-height: 64px;
+  padding: 12px 14px;
+  text-align: left;
+  color: var(--bp-muted);
+  background: transparent;
+  border: 1px solid var(--bp-line);
+  border-radius: 9px;
+  font: inherit;
+  cursor: pointer;
+}
+.bp-mode button strong {
+  color: var(--rl-text);
+}
+.bp-mode button small {
+  font-size: 12px;
+  line-height: 1.6;
+}
+.bp-mode button[aria-pressed="true"] {
+  border-color: var(--bp-gold);
+  background: rgb(201 173 124 / 0.1);
+}
+.bp-extra-seats {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+}
+.bp-extra-seats > div {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--bp-line);
+  border-radius: 9px;
+}
+.bp-extra-seats .bp-quantity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.bp-concert {
+  margin: 16px 0;
+  padding: 16px;
+  background: rgb(201 173 124 / 0.07);
+  border: 1px solid #675c48;
+  border-radius: 9px;
+}
+.bp-concert h2 {
+  margin: 4px 0;
+}
+.bp-concert-artists {
+  color: var(--bp-gold);
+  font-weight: 700;
+}
+@media (max-width: 640px) {
+  .bp-mode {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bp-combine {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--bp-line);
+  border-radius: 9px;
+}
+.bp-combine label {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.bp-combine label span {
+  display: grid;
+  gap: 2px;
+}
+.bp-combine small {
+  color: var(--bp-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}

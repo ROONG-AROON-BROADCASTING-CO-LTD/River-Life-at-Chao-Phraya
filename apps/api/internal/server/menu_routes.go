@@ -1,6 +1,8 @@
 package server
 
 import (
+	"net/http"
+
 	"riverlife/api/internal/service"
 
 	"github.com/gin-gonic/gin"
@@ -71,6 +73,42 @@ func (s *Server) menuRoutes(api *gin.RouterGroup) {
 		}
 		c.Status(204)
 	})
+	templates := api.Group("/dashboard/admin/table-templates", s.requireRole(service.RoleAdmin))
+	templates.GET("", func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
+		list, err := s.Service.ListTableTemplates(c.Request.Context())
+		if err != nil {
+			fail(c, err)
+			return
+		}
+		c.JSON(200, list)
+	})
+	templates.POST("", s.limiter(60), func(c *gin.Context) {
+		if c.ContentType() != "application/json" {
+			c.AbortWithStatusJSON(415, gin.H{"error": "ต้องส่งข้อมูลแบบ JSON"})
+			return
+		}
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 256<<10)
+		var in service.TableLayoutTemplate
+		if c.ShouldBindJSON(&in) != nil {
+			bad(c)
+			return
+		}
+		actor, _ := s.userID(c)
+		saved, err := s.Service.SaveTableTemplate(c.Request.Context(), in, actor)
+		if err != nil {
+			fail(c, err)
+			return
+		}
+		c.JSON(200, saved)
+	})
+	templates.DELETE("/:id", s.limiter(60), func(c *gin.Context) {
+		if err := s.Service.DeleteTableTemplate(c.Request.Context(), c.Param("id")); err != nil {
+			fail(c, err)
+			return
+		}
+		c.Status(204)
+	})
 	admin := api.Group("/dashboard/admin/menu-items", s.requireRole(service.RoleAdmin))
 	admin.GET("", func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
@@ -98,6 +136,15 @@ func (s *Server) menuRoutes(api *gin.RouterGroup) {
 			return
 		}
 		c.JSON(200, saved)
+	})
+	admin.POST("/import-sailings", s.limiter(10), func(c *gin.Context) {
+		actor, _ := s.userID(c)
+		result, err := s.Service.ImportMenuItemsFromSailings(c.Request.Context(), actor)
+		if err != nil {
+			fail(c, err)
+			return
+		}
+		c.JSON(200, result)
 	})
 	admin.POST("/:id/archive", s.limiter(60), func(c *gin.Context) {
 		var in struct {

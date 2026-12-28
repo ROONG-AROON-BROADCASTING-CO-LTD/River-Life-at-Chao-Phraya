@@ -1,3 +1,4 @@
+import { seatListWithExtras } from "./seatLabel";
 import { useEffect, useRef, useState } from "react";
 import { api, money, statusLabel } from "../../data/api";
 import {
@@ -178,9 +179,14 @@ export function CruisePayments({ language }: { language: Language }) {
           </p>
           <p>
             {sailingDate(order.departure_at, en)} ·{" "}
-            {(order.seat_ids?.length ? order.seat_ids : order.table_ids).join(
-              ", ",
-            )}{" "}
+            {seatListWithExtras(
+              order.seat_ids?.length ? order.seat_ids : order.table_ids,
+              order.extra_seats,
+              en,
+            )}
+            {order.combine_tables
+              ? ` · ${t("รวมโต๊ะเข้าด้วยกัน", "tables combined")}`
+              : ""}{" "}
             · {order.guest_count} {t("คน", "guests")}
           </p>
           <p>

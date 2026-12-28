@@ -32,6 +32,7 @@ test("admin hub tabs, new categories and the sticky save bar", async ({
   const errors: string[] = [];
   const categoryPosts: Array<Record<string, unknown>> = [];
   const sailingPosts: unknown[] = [];
+  let importPosts = 0;
   const categories = [...builtins];
   page.on("pageerror", (e) => errors.push(e.message));
   const sailing = {
@@ -97,6 +98,9 @@ test("admin hub tabs, new categories and the sticky save bar", async ({
         });
         json = categories[categories.length - 1];
       } else json = categories;
+    } else if (path.endsWith("/menu-items/import-sailings")) {
+      importPosts += 1;
+      json = { added: 2, existing: 1, skipped: 0 };
     } else if (path.endsWith("/dashboard/admin/menu-items")) json = [];
     else if (path.endsWith("/dashboard/admin/cruises/images")) json = [];
     await route.fulfill({ json });
@@ -141,6 +145,29 @@ test("admin hub tabs, new categories and the sticky save bar", async ({
     "เพิ่มหมวดหมู่แล้ว",
   );
 
+  // Enter in the library search must not save the sailing either.
+  await page.locator(".rx-library summary").click();
+  await page.getByRole("searchbox", { name: "ค้นหาเมนู" }).press("Enter");
+  expect(sailingPosts).toHaveLength(0);
+
+  // One click copies the extras already on sailings into the library.
+  await page
+    .getByRole("button", { name: "นำเข้าบริการเสริมจากรอบเรือที่มีอยู่" })
+    .click();
+  await expect(page.locator(".rx-library")).toContainText(
+    "นำเข้าแล้ว 2 รายการ · มีในคลังอยู่แล้ว 1 · ข้าม 0",
+  );
+  expect(importPosts).toBe(1);
+  expect(sailingPosts).toHaveLength(0);
+
+  // Unsaved edits survive a visit to another tab.
+  await page.getByRole("tab", { name: "การจองและการชำระเงิน" }).click();
+  await sailingsTab.click();
+  await expect(page.locator("#admin-title")).toHaveValue("QA sailing renamed");
+  await expect(page.locator(".rx-savebar")).toContainText(
+    "มีการแก้ไขที่ยังไม่บันทึก",
+  );
+
   // It is immediately available when adding an extra.
   await page
     .getByRole("button", { name: "เพิ่มบริการเสริม", exact: true })
@@ -157,12 +184,28 @@ test("admin hub tabs, new categories and the sticky save bar", async ({
     .first()
     .fill("Mango sticky rice");
 
+  // Concert details and a table's extra-seat allowance are part of the sailing.
+  await page.locator("#admin-concert-title").fill("Live on the river");
+  await page.locator("#admin-concert-artists").fill("Band A, Band B, ");
+  await page.getByRole("button", { name: "เพิ่มโต๊ะ", exact: true }).click();
+  await page.getByLabel("Table 1 ID").fill("U01");
+  await page.getByLabel("Table 1 price").fill("4800");
+  await page.getByLabel("Table 1 seat price").fill("1200");
+  await page.getByLabel("Table 1 allow extra seats").check();
+  await page.getByLabel("Table 1 max extra seats").fill("2");
+
   // Saving clears the unsaved marker.
   await page
     .getByRole("button", { name: "บันทึกรอบเรือ", exact: true })
     .click();
   await expect(page.locator(".rx-savebar")).toContainText("บันทึกแล้ว");
   expect(sailingPosts).toHaveLength(1);
+  expect(sailingPosts[0]).toMatchObject({
+    concert: { title: "Live on the river", artists: ["Band A", "Band B"] },
+    tables: [
+      { id: "U01", price: 480000, seat_price: 120000, max_extra_seats: 2 },
+    ],
+  });
   expect(errors).toEqual([]);
 });
 

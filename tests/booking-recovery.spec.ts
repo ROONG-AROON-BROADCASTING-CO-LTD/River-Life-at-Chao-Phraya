@@ -115,7 +115,7 @@ test("transient reservation failure retains review and idempotency key for retry
   await expect(page.getByLabel("ชื่อผู้จอง *")).toHaveValue("Saved Name");
   await expect(page.locator(".bp-grand-total")).toContainText("2,700");
   await page.getByRole("button", { name: /^ชำระเงิน ฿/ }).click();
-  await expect(page.locator(".bp-success")).toContainText("U01:1");
+  await expect(page.locator(".bp-success")).toContainText("โต๊ะ U01 ที่นั่ง 1");
   expect(requests).toHaveLength(2);
   expect(requests[0].key).toBeTruthy();
   expect(requests[1]).toEqual(requests[0]);

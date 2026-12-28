@@ -22,6 +22,7 @@ export type Vessel = {
 };
 export type SailingTable = {
   seat_price?: number;
+  max_extra_seats?: number;
   available_seats?: string[];
   id: string;
   deck: "upper" | "lower";
@@ -42,6 +43,11 @@ export type CruiseExtra = {
   remaining: number;
   enabled: boolean;
 };
+export type CruiseConcert = {
+  title: string;
+  artists: string[];
+  description: string;
+};
 export type Sailing = {
   id: string;
   vessel_id: string;
@@ -54,9 +60,12 @@ export type Sailing = {
   tables: SailingTable[];
   verified?: boolean;
   extras?: CruiseExtra[];
+  concert?: CruiseConcert;
 };
 export type CruiseReservation = {
   seat_ids?: string[];
+  extra_seats?: Record<string, number>;
+  combine_tables?: boolean;
   id: string;
   sailing_id: string;
   title: string;

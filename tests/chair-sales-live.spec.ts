@@ -161,12 +161,10 @@ test("single chair + food + wine → manual test confirmation → matching QR ti
     });
     await page.goto("/booking");
     await page.getByLabel("เลือกรอบเดินทาง (เวลาไทย)").selectOption(sailing.id);
-    await expect(
-      page.getByRole("button", { name: "จองทั้งโต๊ะ", exact: true }),
-    ).toHaveCount(0);
+    // Guests follow the chairs chosen; there is no guest field.
     await expect(
       page.getByLabel("จำนวนผู้ร่วมเดินทาง", { exact: true }),
-    ).toHaveValue("1");
+    ).toHaveCount(0);
     await page.getByRole("button", { name: "โต๊ะ U01", exact: true }).click();
     await page
       .getByRole("button", { name: "เก้าอี้ U01:3", exact: true })
@@ -195,7 +193,9 @@ test("single chair + food + wine → manual test confirmation → matching QR ti
     await expect(page.locator(".bp-grand-total")).toContainText("4,100");
     await next().click();
     await page.getByLabel("ชื่อผู้จอง *").fill("QA Single Chair");
-    await expect(page.locator(".bp-summary")).toContainText("U01:3");
+    await expect(page.locator(".bp-summary")).toContainText(
+      "โต๊ะ U01 ที่นั่ง 3",
+    );
     await page.screenshot({
       path: join(artifacts, "02-review-food-wine.png"),
       fullPage: true,

@@ -1,0 +1,682 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>River Life · ระบบจองคอนเสิร์ตบนเรือเจ้าพระยา · นำเสนอและขอการตัดสินใจ</title>
+<style>
+  :root {
+    --bg: #080c14;
+    --panel: #121a28;
+    --panel-2: #182236;
+    --line: #34465a;
+    --text: #f4f5fa;
+    --muted: #b3c0d0;
+    --gold: #dcbb78;
+    --gold-ink: #1a1405;
+    --ok: #8fd9a8;
+    --warn: #f0b27a;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
+  body {
+    font-family: "Noto Sans Thai", "Sarabun", "Tahoma", system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.6;
+    overflow: hidden;
+  }
+  button, textarea, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+  /* ---------- deck shell ---------- */
+  .deck { position: fixed; inset: 0; }
+  .slide {
+    position: absolute; inset: 0;
+    display: none;
+    padding: clamp(20px, 4vw, 56px) clamp(20px, 6vw, 96px) 96px;
+    overflow-y: auto;
+  }
+  .slide.is-active { display: block; animation: rise .35s ease both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .slide.is-active { animation: none; } }
+  .slide-inner { max-width: 1120px; margin: 0 auto; }
+  .eyebrow { color: var(--gold); letter-spacing: .18em; font-size: 13px; font-weight: 700; text-transform: uppercase; }
+  h1, h2, h3 { line-height: 1.25; margin: 0; }
+  h1 { font-size: clamp(34px, 6vw, 72px); }
+  h2 { font-size: clamp(26px, 3.6vw, 42px); margin: 8px 0 6px; }
+  h3 { font-size: 20px; }
+  p { margin: 0 0 12px; }
+  .lead { color: var(--muted); font-size: clamp(16px, 1.6vw, 20px); max-width: 780px; }
+  .num { color: var(--gold); font-variant-numeric: tabular-nums; }
+
+  .grid { display: grid; gap: 16px; margin-top: 22px; }
+  .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 860px) { .g2, .g3, .g4 { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 18px 20px;
+  }
+  .card h3 { margin-bottom: 6px; }
+  .card p { color: var(--muted); font-size: 15px; margin: 0; }
+  .card .badge { margin-bottom: 8px; }
+  .badge {
+    display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--muted);
+  }
+  .badge.done { color: #0b2b1a; background: var(--ok); border-color: var(--ok); }
+  .badge.rec { color: var(--gold-ink); background: var(--gold); border-color: var(--gold); }
+  .badge.todo { color: #3a1d00; background: var(--warn); border-color: var(--warn); }
+  ul.tick { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
+  ul.tick li { padding-left: 26px; position: relative; color: var(--muted); font-size: 15px; }
+  ul.tick li::before { content: "✓"; position: absolute; left: 0; color: var(--ok); font-weight: 800; }
+  ul.todo li::before { content: "○"; color: var(--warn); }
+  .note { border-left: 4px solid var(--gold); padding: 10px 14px; background: rgb(220 187 120 / .08); border-radius: 0 10px 10px 0; color: var(--muted); font-size: 15px; margin-top: 18px; }
+
+  /* cover */
+  .cover { background: #05080f center / cover no-repeat url("images/cover.jpg"); }
+  .cover::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(5 8 15 / .92) 0%, rgb(5 8 15 / .6) 55%, rgb(5 8 15 / .2) 100%); }
+  .cover .slide-inner { position: relative; min-height: 70vh; display: grid; align-content: center; gap: 14px; }
+  .cover h1 span { display: block; color: var(--gold); }
+
+  /* flow steps */
+  .steps { counter-reset: step; }
+  .steps .card { position: relative; padding-top: 44px; }
+  .steps .card::before {
+    counter-increment: step; content: counter(step);
+    position: absolute; top: 12px; left: 18px; width: 26px; height: 26px; border-radius: 50%;
+    display: grid; place-items: center; background: var(--gold); color: var(--gold-ink); font-weight: 800; font-size: 14px;
+  }
+
+  /* ---------- decision slides ---------- */
+  .why { display: grid; grid-template-columns: 1.1fr .9fr; gap: 22px; margin-top: 14px; align-items: start; }
+  @media (max-width: 960px) { .why { grid-template-columns: 1fr; } }
+  .fig { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+  .fig svg { width: 100%; height: auto; display: block; }
+  .fig figcaption { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .options { display: grid; gap: 10px; margin-top: 18px; }
+  .opt {
+    display: grid; grid-template-columns: 26px 1fr; gap: 12px; align-items: start;
+    padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; cursor: pointer;
+  }
+  .opt:hover { border-color: #5b7390; }
+  .opt:has(input:checked) { border-color: var(--gold); background: rgb(220 187 120 / .1); }
+  .opt input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--gold); }
+  .opt strong { display: block; font-size: 17px; }
+  .opt .desc { color: var(--muted); font-size: 14px; }
+  .opt .pc { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 6px; font-size: 13px; }
+  .opt .pc .pro { color: var(--ok); }
+  .opt .pc .con { color: var(--warn); }
+  .sizes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+  .size { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; background: var(--panel); }
+  .size:has(input:checked) { border-color: var(--gold); background: rgb(220 187 120 / .12); }
+  .size input { accent-color: var(--gold); width: 18px; height: 18px; }
+  .notes { margin-top: 14px; }
+  .notes label { display: block; color: var(--muted); font-size: 14px; margin-bottom: 4px; }
+  .notes textarea {
+    width: 100%; min-height: 64px; resize: vertical; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--line); background: #0b1220;
+  }
+  .answered { color: var(--ok); font-size: 14px; min-height: 22px; margin-top: 8px; }
+
+  /* summary */
+  table.sum { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 15px; }
+  table.sum th, table.sum td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.sum th { color: var(--gold); font-size: 13px; letter-spacing: .06em; }
+  .pending { color: var(--warn); }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  .btn {
+    padding: 10px 18px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); cursor: pointer; min-height: 44px;
+  }
+  .btn.primary { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); font-weight: 700; }
+  .toast { color: var(--ok); min-height: 24px; margin-top: 10px; }
+  .who { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+  @media (max-width: 640px) { .who { grid-template-columns: 1fr; } }
+  .who input { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: #0b1220; }
+  .who label { color: var(--muted); font-size: 14px; display: block; margin-bottom: 4px; }
+
+  /* chrome */
+  .bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; align-items: center; gap: 12px;
+    padding: 10px clamp(12px, 3vw, 32px); background: rgb(8 12 20 / .94); border-top: 1px solid var(--line); backdrop-filter: blur(6px);
+  }
+  .bar .brand { color: var(--gold); letter-spacing: .2em; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .bar .where { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .progress { flex: 1; height: 6px; background: var(--panel-2); border-radius: 999px; overflow: hidden; }
+  .progress i { display: block; height: 100%; width: 0; background: var(--gold); transition: width .3s; }
+  .navbtn { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel-2); cursor: pointer; font-size: 18px; }
+  .navbtn:disabled { opacity: .35; cursor: default; }
+  .jump { max-width: 220px; padding: 8px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); min-height: 44px; color: var(--text, #e8ecf4); color-scheme: dark; }
+  @media (max-width: 640px) { .bar .brand, .bar .where { display: none; } }
+
+  /* print: one slide per page, decisions included */
+  @media print {
+    html, body { height: auto; overflow: visible; background: #fff; color: #111; }
+    .bar { display: none; }
+    .deck { position: static; }
+    .slide, .slide.is-active { display: block !important; position: static; page-break-after: always; padding: 0 0 12mm; animation: none; overflow: visible; }
+    .cover { background: none; } .cover::before { display: none; }
+    :root { --bg: #fff; --panel: #fff; --panel-2: #f3f3f3; --line: #bbb; --text: #111; --muted: #444; --gold: #7a5a14; }
+    .card, .opt, .fig { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<main class="deck" id="deck" aria-live="polite">
+
+  <!-- 1 cover -->
+  <section class="slide cover" data-title="หน้าปก">
+    <div class="slide-inner">
+      <span class="eyebrow">RIVER LIFE · Unicorn Cruise</span>
+      <h1>ระบบจองคอนเสิร์ต<span>บนเรือเจ้าพระยา</span></h1>
+      <p class="lead">ความคืบหน้าของระบบ และเรื่องที่ต้องขอการตัดสินใจจากทางคุณก่อนเปิดขายจริง</p>
+      <p class="lead">ธันวาคม 2569 · ใช้ปุ่มลูกศร ← → หรือแถบด้านล่างเพื่อเลื่อนดู</p>
+    </div>
+  </section>
+
+  <!-- 2 goals -->
+  <section class="slide" data-title="เป้าหมายของระบบ">
+    <div class="slide-inner">
+      <span class="eyebrow">ส่วนที่ 1 · ภาพรวม</span>
+      <h2>เป้าหมายของระบบ</h2>
+      <p class="lead">ให้ลูกค้าจองได้เองตั้งแต่ดูรอบ เลือกที่นั่ง จ่ายเงิน จนได้บัตร QR และให้ทีมงานทำงานจากรายการชุดเดียวกัน</p>
+      <div class="grid g3">
+        <div class="card"><h3>ข้อมูลก่อนจอง</h3><p>แสดงรายละเอียดรอบเรือ เงื่อนไข ผังโต๊ะ และข้อมูลคอนเสิร์ตในเส้นทางเดียว</p></div>
+        <div class="card"><h3>การจองและบัตร</h3><p>ถือที่นั่งชั่วคราว คำนวณยอดจากเซิร์ฟเวอร์ และออก QR แยกให้ผู้เดินทางแต่ละคน</p></div>
+        <div class="card"><h3>การทำงานของพนักงาน</h3><p>ฝ่ายขาย ผู้ควบคุมการขึ้นเรือ และแอดมินใช้รายการชุดเดียวกัน</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 customer journey -->
+  <section class="slide" data-title="เส้นทางลูกค้า">
+    <div class="slide-inner">
+      <span class="eyebrow">ส่วนที่ 1 · ภาพรวม</span>
+      <h2>เส้นทางลูกค้า</h2>
+      <p class="lead">จากการเดโมครั้งก่อน ตอนนี้ลูกค้าเลือกได้ทั้ง “ที่นั่ง” และ “ทั้งโต๊ะ”</p>
+      <div class="grid g4 steps">
+        <div class="card"><h3>ดูรอบและคอนเสิร์ต</h3><p>วัน ท่าเรือ สิ่งที่รวม และรายละเอียดคอนเสิร์ตของรอบนั้น (ถ้ามี)</p></div>
+        <div class="card"><h3>เลือกวิธีจอง</h3><p>เลือกเป็นรายที่นั่ง หรือจองทั้งโต๊ะ เพิ่มที่นั่งเสริม และขอรวมโต๊ะได้</p></div>
+        <div class="card"><h3>สร้างคำสั่งซื้อ</h3><p>ระบบถือที่ 15 นาที นับจำนวนผู้เดินทางจากที่นั่งที่เลือก และแสดงยอดจากเซิร์ฟเวอร์</p></div>
+        <div class="card"><h3>ชำระเงินและรับบัตร</h3><p>ออกบัตร QR รายคน หลังยืนยันการชำระเงิน</p></div>
+      </div>
+      <p class="note">ที่นั่งแสดงเป็นภาษาที่อ่านง่าย เช่น “โต๊ะ 1 ที่นั่ง 2” แทนรหัส 1:2</p>
+    </div>
+  </section>
+
+  <!-- 4 what's new -->
+  <section class="slide" data-title="สิ่งที่เพิ่มใหม่">
+    <div class="slide-inner">
+      <span class="eyebrow">ส่วนที่ 1 · ภาพรวม</span>
+      <h2>สิ่งที่เพิ่มและทำเสร็จแล้ว</h2>
+      <div class="grid g2">
+        <div class="card">
+          <span class="badge done">ฝั่งลูกค้า</span>
+          <ul class="tick">
+            <li>เลือกจองเป็นรายที่นั่ง หรือจองทั้งโต๊ะ</li>
+            <li>เพิ่มที่นั่งเสริมในโต๊ะ (ราคา = ราคาโต๊ะ + ราคาที่นั่งเสริมต่อที่นั่ง)</li>
+            <li>จองหลายโต๊ะแล้วขอรวมโต๊ะเป็นกลุ่มเดียวได้ (ต้องอยู่ชั้นเดียวกัน)</li>
+            <li>จำนวนผู้เดินทางคำนวณอัตโนมัติจากที่นั่งที่เลือก</li>
+            <li>ส่วนข้อมูลคอนเสิร์ตของแต่ละรอบ</li>
+            <li>เมนูเสริมหมวดใหม่ ๆ ที่แอดมินสร้างเองได้</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="badge done">ฝั่งแอดมิน</span>
+          <ul class="tick">
+            <li>แดชบอร์ดแบ่งเป็น 4 แท็บ และฟอร์มรอบเรือแบบ 4 ขั้นตอน พร้อมเช็กลิสต์ความพร้อม</li>
+            <li>ลากโต๊ะบนผังเรือ ดูตัวอย่างแบบที่ลูกค้าเห็นทั้ง 2D และ 3D</li>
+            <li>เลือกว่าโต๊ะไหนเพิ่มที่นั่งเสริมได้ และเพิ่มโต๊ะหลายขนาดได้ (2–10 ที่นั่ง หรือกำหนดเอง 1–20)</li>
+            <li>คลังเมนูใช้ซ้ำได้ รูปภาพไม่ต้องอัปโหลดซ้ำ นำเข้าจากรอบเรือเดิมได้ในคลิกเดียว</li>
+            <li>รูปภาพเก็บในฐานข้อมูลเดียวกัน สำรองข้อมูลพร้อมกัน ไม่ต้องตั้งค่าเพิ่ม</li>
+          </ul>
+        </div>
+      </div>
+      <p class="note">ข้อมูลราคา เมนู และรูปในระบบตอนนี้เป็นตัวอย่างสำหรับทดสอบ จะแทนที่ด้วยข้อมูลจริงก่อนเปิดขาย</p>
+    </div>
+  </section>
+
+  <!-- 5 staff -->
+  <section class="slide" data-title="พื้นที่พนักงาน">
+    <div class="slide-inner">
+      <span class="eyebrow">ส่วนที่ 1 · ภาพรวม</span>
+      <h2>พื้นที่ทำงานพนักงาน</h2>
+      <div class="grid g3">
+        <div class="card"><h3>Sales · ฝ่ายขาย</h3><p>สร้างรายการให้ลูกค้า และติดตามเฉพาะรายการที่ตนรับผิดชอบ</p></div>
+        <div class="card"><h3>Operator · เจ้าหน้าที่ขึ้นเรือ</h3><p>ดูรายชื่อผู้โดยสารและสแกน QR เช็กอินได้ครั้งเดียวต่อบัตร</p></div>
+        <div class="card"><h3>Admin · ผู้ดูแลระบบ</h3><p>จัดการสิทธิ์ ราคา โควตา รอบเรือ ผังโต๊ะ และเมนู</p></div>
+      </div>
+      <p class="note">สิทธิ์ถูกตรวจที่ API ทุกครั้ง · รายการที่ลูกค้าขอรวมโต๊ะจะแสดงให้พนักงานเห็นในรายการจอง</p>
+    </div>
+  </section>
+
+  <!-- 6 integrity -->
+  <section class="slide" data-title="ความถูกต้องของการจอง">
+    <div class="slide-inner">
+      <span class="eyebrow">ส่วนที่ 1 · ภาพรวม</span>
+      <h2>ความถูกต้องของการจอง</h2>
+      <div class="grid g2">
+        <div class="card"><h3>ถือที่นั่ง 15 นาที</h3><p>หมดเวลาแล้วระบบคืนที่นั่งให้คนอื่นจองได้</p></div>
+        <div class="card"><h3>ไม่ขายเกินจำนวน</h3><p>คำขอพร้อมกันหลายคนจะไม่ได้ที่นั่งเดียวกัน ระบบล็อกข้อมูลในฐานข้อมูล</p></div>
+        <div class="card"><h3>ส่งคำขอซ้ำได้อย่างปลอดภัย</h3><p>ลองใหม่เมื่อเน็ตหลุดโดยไม่เกิดรายการซ้ำ</p></div>
+        <div class="card"><h3>ราคาคำนวณที่เซิร์ฟเวอร์</h3><p>ราคาโต๊ะ ที่นั่ง ที่นั่งเสริม และเมนูเสริม ตรวจที่เซิร์ฟเวอร์ทุกครั้ง แก้จากหน้าเว็บไม่ได้</p></div>
+        <div class="card"><h3>QR แยกรายคน</h3><p>บัตรแต่ละใบมีรหัสต่างกัน และเช็กอินซ้ำไม่ได้ รวมถึงผู้ที่ใช้ที่นั่งเสริม</p></div>
+        <div class="card"><h3>รอบที่มีผู้จองแล้วแก้ไม่ได้</h3><p>กันไม่ให้เปลี่ยนราคาหรือผังหลังมีคนจอง</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7 status -->
+  <section class="slide" data-title="สถานะและสิ่งที่ต้องทำ">
+    <div class="slide-inner">
+      <span class="eyebrow">ส่วนที่ 1 · ภาพรวม</span>
+      <h2>สถานะ และสิ่งที่ต้องทำก่อนเปิดขายจริง</h2>
+      <div class="grid g2">
+        <div class="card">
+          <span class="badge done">พร้อมสาธิต</span>
+          <ul class="tick">
+            <li>เส้นทางจอง บัตร QR และเช็กอิน</li>
+            <li>พื้นที่ Sales, Operator และ Admin</li>
+            <li>ช่องทางชำระเงิน Omise ในโหมดทดสอบ</li>
+            <li>รันบน Docker Compose เตรียมติดตั้งบน NAS ของลูกค้า</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="badge todo">ก่อนเปิดขายจริง</span>
+          <ul class="tick todo">
+            <li>ยืนยันวันงาน ราคา และผังโต๊ะกับเรือ <b>(ต้องใช้คำตอบจากหน้าถัดไป)</b></li>
+            <li>เปิดระบบชำระเงินจริงและกระทบยอด</li>
+            <li>กำหนดนโยบายคืนเงิน/ยกเลิก</li>
+            <li>ตั้งค่า TLS สำรองข้อมูล และการดูแลระบบ</li>
+          </ul>
+        </div>
+      </div>
+      <p class="note">ระบบปัจจุบันยังไม่ใช่การขายหรือรับเงินจริง</p>
+    </div>
+  </section>
+
+  <!-- 8 decision intro -->
+  <section class="slide" data-title="ขอการตัดสินใจ">
+    <div class="slide-inner">
+      <span class="eyebrow">ส่วนที่ 2 · ขอการตัดสินใจ</span>
+      <h2>เรื่องที่ต้องการให้คุณเลือก</h2>
+      <p class="lead">มี <b class="num" id="decision-count">8</b> เรื่อง แต่ละเรื่องมีตัวเลือกพร้อมข้อดี ข้อควรระวัง และคำแนะนำของเรา ถ้ายังไม่แน่ใจเลือก “ขอคุยก่อน” หรือเขียนความเห็นในช่องหมายเหตุได้</p>
+      <div class="grid g2" id="decision-index"></div>
+      <p class="note">คำตอบบันทึกในเบราว์เซอร์ของคุณอัตโนมัติ ท้ายสุดมีหน้าสรุปให้คัดลอกหรือดาวน์โหลดส่งกลับมาได้</p>
+    </div>
+  </section>
+
+  <!-- decision slides inserted here -->
+  <div id="decision-slides" style="display:contents"></div>
+
+  <!-- summary -->
+  <section class="slide" data-title="สรุปคำตอบ" id="summary-slide">
+    <div class="slide-inner">
+      <span class="eyebrow">ส่วนที่ 2 · ขอการตัดสินใจ</span>
+      <h2>สรุปคำตอบของคุณ</h2>
+      <p class="lead" id="summary-status"></p>
+      <div class="who">
+        <div><label for="who-name">ชื่อผู้ตอบ</label><input id="who-name" autocomplete="name"></div>
+        <div><label for="who-org">หน่วยงาน/ตำแหน่ง</label><input id="who-org" autocomplete="organization-title"></div>
+      </div>
+      <table class="sum" id="summary-table">
+        <thead><tr><th>เรื่อง</th><th>คำตอบที่เลือก</th><th>หมายเหตุ</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="notes">
+        <label for="general-notes">เรื่องอื่น ๆ ที่อยากแจ้งเพิ่มเติม</label>
+        <textarea id="general-notes"></textarea>
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="copy-summary" type="button">คัดลอกสรุป</button>
+        <button class="btn" id="download-summary" type="button">ดาวน์โหลดไฟล์ (JSON)</button>
+        <button class="btn" id="print-summary" type="button">พิมพ์ / บันทึกเป็น PDF</button>
+        <button class="btn" id="reset-answers" type="button">ล้างคำตอบทั้งหมด</button>
+      </div>
+      <p class="toast" id="toast" role="status"></p>
+      <p class="note">เมื่อตอบครบแล้ว ส่งข้อความที่คัดลอก หรือไฟล์ที่ดาวน์โหลด กลับมาทางช่องทางที่ใช้ติดต่อกัน เราจะปรับระบบตามคำตอบ</p>
+    </div>
+  </section>
+</main>
+
+<nav class="bar" aria-label="ควบคุมสไลด์">
+  <span class="brand">RIVER LIFE</span>
+  <button class="navbtn" id="prev" type="button" aria-label="สไลด์ก่อนหน้า">←</button>
+  <div class="progress" aria-hidden="true"><i id="progress"></i></div>
+  <span class="where" id="where"></span>
+  <button class="navbtn" id="next" type="button" aria-label="สไลด์ถัดไป">→</button>
+  <select class="jump" id="jump" aria-label="ไปยังสไลด์"></select>
+</nav>
+
+<script>
+/* ---------- table drawings ---------- */
+function tableSVG(seats, filled = [], opts = {}) {
+  // Rectangular table with chairs split on the two long sides.
+  const top = Math.ceil(seats / 2), bottom = seats - top;
+  const cols = Math.max(top, bottom, 1);
+  const w = 46 * cols + 30, h = 96;
+  const chair = (cx, cy, n) => {
+    const on = filled.includes(n);
+    return `<circle cx="${cx}" cy="${cy}" r="9" fill="${on ? '#dcbb78' : 'none'}" stroke="${on ? '#dcbb78' : '#7f93aa'}" stroke-width="2"/>`;
+  };
+  let s = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${opts.label || `โต๊ะ ${seats} ที่นั่ง`}">`;
+  s += `<rect x="10" y="30" width="${w - 20}" height="36" rx="8" fill="${opts.whole ? '#2a3d57' : '#182236'}" stroke="${opts.whole ? '#dcbb78' : '#34465a'}" stroke-width="2"/>`;
+  let n = 1;
+  for (let i = 0; i < top; i++) s += chair(15 + (w - 30) * (i + .5) / top, 16, n++);
+  for (let i = 0; i < bottom; i++) s += chair(15 + (w - 30) * (i + .5) / bottom, 80, n++);
+  return s + `</svg>`;
+}
+const row = (items) => `<div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end">${items.map(i => `<figure style="margin:0;text-align:center;width:${i.w || 120}px">${i.svg}<figcaption style="font-size:12px;color:#b3c0d0">${i.cap}</figcaption></figure>`).join('')}</div>`;
+
+/* ---------- decisions ---------- */
+const decisions = [
+  {
+    id: 'sizes', title: 'ขนาดโต๊ะ: ควรมีหลายขนาดไหม',
+    short: 'หลายขนาดโต๊ะหรือไม่',
+    context: 'ระบบรองรับโต๊ะตั้งแต่ 1–20 ที่นั่ง และแอดมินเพิ่มโต๊ะขนาด 2, 4, 6, 8, 10 ที่นั่งได้ในคลิกเดียว คำถามคือผังจริงของเรือควรมีกี่แบบ เพราะมีผลต่อจำนวนโต๊ะ ความยืดหยุ่นของลูกค้า และการจัดเรือจริง',
+    figure: () => row([
+      { svg: tableSVG(2), cap: '2 ที่นั่ง · คู่รัก' },
+      { svg: tableSVG(4), cap: '4 ที่นั่ง · ครอบครัวเล็ก' },
+      { svg: tableSVG(6), cap: '6 ที่นั่ง · กลุ่มเพื่อน', w: 150 },
+      { svg: tableSVG(8), cap: '8 ที่นั่ง · กลุ่มใหญ่', w: 190 },
+      { svg: tableSVG(10), cap: '10 ที่นั่ง', w: 230 },
+    ]),
+    figCaption: 'ตัวอย่างขนาดโต๊ะที่ระบบรองรับ',
+    options: [
+      { v: 'single', t: 'ขนาดเดียว (4 ที่นั่ง) ทั้งลำ', d: 'ผังเรียบง่าย ราคาเข้าใจง่าย', pro: 'ดูแลง่าย ผังสม่ำเสมอ', con: 'กลุ่ม 5–6 คนต้องจอง 2 โต๊ะ คู่รักเสียโต๊ะเต็ม' },
+      { v: 'few', t: 'ไม่กี่ขนาดมาตรฐาน (เช่น 2, 4, 6 ที่นั่ง)', d: 'ครอบคลุมลูกค้าส่วนใหญ่ โดยยังคุมผังได้', pro: 'ลูกค้าเลือกได้พอดีกลุ่ม ผังยังไม่ซับซ้อน', con: 'ต้องยืนยันกับผังเรือจริงว่าจัดได้', rec: true },
+      { v: 'many', t: 'หลายขนาดตามผังจริงของเรือ (2–10 ที่นั่ง)', d: 'ตั้งขนาดให้ตรงกับที่เรือจัดได้จริงทุกโต๊ะ', pro: 'ใช้พื้นที่เรือคุ้มที่สุด', con: 'ราคาและป้ายบอกขนาดต้องชัดเจน ลูกค้าอาจสับสน' },
+      { v: 'discuss', t: 'ขอคุยก่อน', d: 'ต้องการดูผังเรือจริงก่อนตัดสินใจ' },
+    ],
+    sizes: true,
+  },
+  {
+    id: 'priority', title: 'ลูกค้าที่จองทั้งโต๊ะ ควรได้เลือกตำแหน่งก่อนไหม',
+    short: 'สิทธิ์เลือกตำแหน่งก่อนของผู้จองทั้งโต๊ะ',
+    context: 'ตอนนี้ทุกคนเลือกได้พร้อมกัน ใครกดก่อนได้ก่อน ถ้าคนซื้อทีละที่นั่งไปจองกระจายตามโต๊ะ โต๊ะเต็มที่ดี ๆ อาจเหลือน้อย ทำให้ลูกค้ากลุ่มที่จ่ายต่อโต๊ะสูงเสียโอกาส',
+    figure: () => row([
+      { svg: tableSVG(4, [1, 3], { label: 'โต๊ะที่ขายไปบางที่นั่ง' }), cap: 'ขายทีละที่นั่ง → โต๊ะนี้จองทั้งโต๊ะไม่ได้แล้ว', w: 170 },
+      { svg: tableSVG(4, [1, 2, 3, 4], { whole: true, label: 'โต๊ะที่ขายทั้งโต๊ะ' }), cap: 'ขายทั้งโต๊ะ', w: 150 },
+    ]),
+    figCaption: 'โต๊ะที่มีคนจองรายที่นั่งไปแล้ว จะไม่สามารถขายทั้งโต๊ะได้',
+    options: [
+      { v: 'equal', t: 'ทุกคนเลือกพร้อมกัน ใครจองก่อนได้ก่อน', d: 'แบบที่ระบบทำงานอยู่ตอนนี้', pro: 'ยุติธรรมและเรียบง่าย', con: 'โต๊ะดีอาจถูกแบ่งขายรายที่นั่งจนเหลือไม่พอสำหรับกลุ่ม' },
+      { v: 'window', t: 'เปิดให้จองทั้งโต๊ะก่อนช่วงหนึ่ง แล้วค่อยเปิดขายรายที่นั่ง', d: 'เช่น จองทั้งโต๊ะได้ก่อน 14 วัน หรือกำหนดเอง', pro: 'ผู้จองทั้งโต๊ะได้เลือกตำแหน่งก่อน รายได้ต่อโต๊ะสูงขึ้น', con: 'ที่นั่งรายคนเปิดขายช้าลง ต้องเพิ่มระบบกำหนดวันเปิด', rec: true },
+      { v: 'zone', t: 'กันโซนที่ดี (เช่น หน้าเวที) ไว้สำหรับจองทั้งโต๊ะเท่านั้น', d: 'โซนอื่นขายได้ทั้งสองแบบ', pro: 'โซนพรีเมียมชัดเจน', con: 'ที่นั่งรายคนเลือกโซนหน้าเวทีไม่ได้' },
+      { v: 'price', t: 'ไม่จำกัดสิทธิ์ แต่ตั้งราคาตามตำแหน่ง (ราคาโซนพรีเมียมสูงกว่า)', d: 'ใช้ราคาเป็นตัวจัดลำดับ', pro: 'ไม่ซับซ้อน ใช้ระบบราคาที่มีอยู่แล้วได้', con: 'ลูกค้าต้องเข้าใจเรื่องราคาต่างกันตามที่' },
+      { v: 'discuss', t: 'ขอคุยก่อน' },
+    ],
+  },
+  {
+    id: 'partial-whole', title: 'จองทั้งโต๊ะแต่มาไม่เต็มโต๊ะ ทำอย่างไร',
+    short: 'จองทั้งโต๊ะแต่ไม่เต็ม',
+    context: 'ลูกค้าที่จองทั้งโต๊ะ 4 ที่นั่ง แต่มาแค่ 2 คน ตอนนี้ต้องจ่ายราคาเต็มทั้งโต๊ะ และที่นั่งว่างบนโต๊ะนั้นขายให้คนอื่นไม่ได้',
+    figure: () => row([
+      { svg: tableSVG(4, [1, 2], { whole: true, label: 'จองทั้งโต๊ะ มา 2 คน' }), cap: 'จองทั้งโต๊ะ · มา 2 คน', w: 170 },
+    ]),
+    figCaption: 'ที่นั่งว่าง 2 ที่ ไม่มีรายได้',
+    options: [
+      { v: 'full', t: 'จ่ายเต็มราคาโต๊ะ ที่ว่างเป็นของลูกค้า (แบบปัจจุบัน)', d: 'ซื้อโต๊ะ = ได้ความเป็นส่วนตัวทั้งโต๊ะ', pro: 'เรียบง่าย ไม่มีข้อพิพาท', con: 'ลูกค้ากลุ่มเล็กอาจรู้สึกแพง', rec: true },
+      { v: 'min', t: 'กำหนดขั้นต่ำผู้เดินทางต่อโต๊ะ (เช่น อย่างน้อย 50% ของที่นั่ง)', d: 'ถ้าน้อยกว่านี้ให้เลือกจองรายที่นั่งแทน', pro: 'โต๊ะไม่ถูกใช้ไม่คุ้ม', con: 'ต้องอธิบายกฎให้ลูกค้าเข้าใจ' },
+      { v: 'resell', t: 'ขายที่ว่างให้คนอื่นนั่งร่วมโต๊ะได้ (ลูกค้าเลือกจองแบบ “เปิดโต๊ะ”)', d: 'มีตัวเลือกจองทั้งโต๊ะแบบไม่ปิด และลดราคาให้', pro: 'ใช้ที่นั่งคุ้มที่สุด', con: 'ต้องเพิ่มกฎและราคาใหม่ ทีมงานดูแลซับซ้อนขึ้น' },
+      { v: 'discuss', t: 'ขอคุยก่อน' },
+    ],
+  },
+  {
+    id: 'partial-seats', title: 'โต๊ะที่ขายรายที่นั่งไม่เต็ม และที่นั่งโดดเดี่ยว',
+    short: 'โต๊ะที่ขายรายที่นั่งไม่เต็ม',
+    context: 'เมื่อขายรายที่นั่ง คนแปลกหน้าอาจต้องนั่งร่วมโต๊ะกัน และบางโต๊ะอาจเหลือที่ว่างเพียง 1 ที่ซึ่งขายยาก ต้องการกฎว่าจะจัดการอย่างไร',
+    figure: () => row([
+      { svg: tableSVG(4, [1, 2, 3], { label: 'โต๊ะเหลือที่ว่าง 1 ที่' }), cap: 'เหลือ 1 ที่ · ขายยาก', w: 150 },
+      { svg: tableSVG(4, [1, 2], { label: 'โต๊ะเหลือที่ว่าง 2 ที่' }), cap: 'เหลือ 2 ที่', w: 150 },
+    ]),
+    figCaption: 'ที่นั่งสีทองคือขายแล้ว',
+    options: [
+      { v: 'share', t: 'อนุญาตนั่งร่วมโต๊ะกับท่านอื่นตามปกติ (แบบปัจจุบัน)', d: 'ลูกค้าเห็นข้อความเตือนก่อนจอง', pro: 'ขายที่นั่งได้มากที่สุด', con: 'อาจเหลือที่โดดเดี่ยว', rec: true },
+      { v: 'adjacent', t: 'กลุ่มที่จองหลายที่นั่งต้องนั่งติดกัน และห้ามเหลือที่ว่างเดี่ยว 1 ที่ตรงกลาง', d: 'ระบบตรวจกฎตอนเลือกที่นั่ง', pro: 'ผังดูเป็นระเบียบ ขายที่ว่างต่อได้ง่าย', con: 'ลูกค้าบางคนเลือกที่ที่ต้องการไม่ได้' },
+      { v: 'hold', t: 'ปิดโต๊ะเมื่อขายเกินครึ่ง เพื่อไม่ให้ขายแบบกระจัดกระจาย', d: 'ที่ว่างที่เหลือขายให้ผู้จองรายถัดไปในโต๊ะเดียวกันเท่านั้น', pro: 'คุมกลุ่มคนที่นั่งร่วมกันได้', con: 'ขายที่นั่งช้าลง' },
+      { v: 'discuss', t: 'ขอคุยก่อน' },
+    ],
+  },
+  {
+    id: 'extra-seats', title: 'ที่นั่งเสริมในโต๊ะ: ใครเพิ่มได้ และคิดราคาอย่างไร',
+    short: 'นโยบายที่นั่งเสริม',
+    context: 'ลูกค้าที่จองทั้งโต๊ะเพิ่มที่นั่งเสริมได้ ราคา = ราคาโต๊ะ + ราคาที่นั่งต่อคนสำหรับที่นั่งเสริมแต่ละที่ โดยแอดมินกำหนดได้ว่าโต๊ะไหนเพิ่มได้ และเพิ่มได้สูงสุดกี่ที่ (สูงสุด 10) ตั้งนโยบายตั้งต้นให้เรียบร้อยก่อนเปิดขาย',
+    figure: () => row([
+      { svg: tableSVG(4, [1, 2, 3, 4], { whole: true, label: 'โต๊ะ 4 ที่นั่ง' }), cap: 'โต๊ะ 4 ที่นั่ง', w: 150 },
+      { svg: tableSVG(6, [1, 2, 3, 4, 5, 6], { whole: true, label: 'โต๊ะ 4 ที่นั่ง เพิ่มที่นั่งเสริม 2' }), cap: '+ ที่นั่งเสริม 2 ที่ = 6 คน', w: 170 },
+    ]),
+    figCaption: 'ราคา = โต๊ะ + (ที่นั่งเสริม × ราคาต่อที่นั่ง)',
+    options: [
+      { v: 'select', t: 'แอดมินเลือกเป็นรายโต๊ะ และกำหนดจำนวนสูงสุดเอง (แบบปัจจุบัน)', d: 'ยืดหยุ่นที่สุด', pro: 'ตรงกับความจุจริงของแต่ละโต๊ะ', con: 'ต้องตั้งค่าทีละโต๊ะ', rec: true },
+      { v: 'all2', t: 'ทุกโต๊ะเพิ่มได้เท่ากัน (เช่น สูงสุด 2 ที่นั่ง)', d: 'กติกาเดียวทั้งเรือ', pro: 'ลูกค้าเข้าใจง่าย', con: 'โต๊ะเล็กหรือแคบอาจแออัด' },
+      { v: 'none', t: 'ไม่เปิดที่นั่งเสริม', d: 'ถ้าต้องการที่เพิ่ม ให้จองโต๊ะขนาดใหญ่ขึ้นแทน', pro: 'ไม่มีความเสี่ยงเรื่องความแออัด', con: 'เสียโอกาสขาย' },
+      { v: 'discuss', t: 'ขอคุยก่อน' },
+    ],
+  },
+  {
+    id: 'combine', title: 'การรวมโต๊ะเมื่อจองตั้งแต่ 2 โต๊ะขึ้นไป',
+    short: 'การรวมโต๊ะ',
+    context: 'ตอนนี้ลูกค้าที่จองหลายโต๊ะ ติ๊กขอ “รวมโต๊ะเป็นกลุ่มเดียว” ได้ (ต้องอยู่ชั้นเดียวกัน ราคาไม่เปลี่ยน) ระบบส่งคำขอให้พนักงาน แต่ยังไม่ได้ตรวจว่าโต๊ะติดกันจริงบนผัง',
+    figure: () => row([
+      { svg: tableSVG(4, [1, 2, 3, 4], { whole: true }), cap: 'แยกโต๊ะ', w: 140 },
+      { svg: tableSVG(8, [1, 2, 3, 4, 5, 6, 7, 8], { whole: true, label: 'รวมโต๊ะ' }), cap: 'รวมเป็นโต๊ะยาว 8 ที่นั่ง', w: 230 },
+    ]),
+    figCaption: 'รวมโต๊ะ = จัดโต๊ะติดกันให้นั่งเป็นกลุ่มเดียว',
+    options: [
+      { v: 'request', t: 'เป็นคำขอ พนักงานจัดตามความเหมาะสม (แบบปัจจุบัน)', d: 'ไม่รับประกันว่าติดกัน', pro: 'ยืดหยุ่น ไม่ต้องเพิ่มระบบ', con: 'ลูกค้าอาจคาดหวังเกินจริง', rec: true },
+      { v: 'adjacent', t: 'ให้รวมได้เฉพาะโต๊ะที่อยู่ติดกันบนผัง', d: 'ระบบตรวจระยะห่างระหว่างโต๊ะ และกันเฉพาะโต๊ะที่เป็นคู่รวมได้', pro: 'รับประกันได้ว่านั่งติดกัน', con: 'ต้องกำหนดว่าโต๊ะใดรวมกันได้ในผัง' },
+      { v: 'fee', t: 'รวมโต๊ะได้โดยมีค่าจัดเพิ่ม', d: 'เช่น ค่าจัดโต๊ะรวมต่อกลุ่ม', pro: 'ครอบคลุมต้นทุนแรงงาน', con: 'ต้องกำหนดราคาและนโยบายการคืนเงิน' },
+      { v: 'none', t: 'ไม่เปิดให้รวมโต๊ะ', d: 'กลุ่มใหญ่เลือกโต๊ะขนาดใหญ่แทน', pro: 'ตัดความซับซ้อน', con: 'กลุ่มใหญ่มีตัวเลือกน้อยลง' },
+      { v: 'discuss', t: 'ขอคุยก่อน' },
+    ],
+  },
+  {
+    id: 'concert', title: 'ข้อมูลคอนเสิร์ตในหน้าจอง',
+    short: 'ข้อมูลคอนเสิร์ต',
+    context: 'แต่ละรอบเรือมีส่วน “คอนเสิร์ตบนเรือ” แสดงชื่อ ศิลปิน และรายละเอียด แอดมินกรอกเองต่อรอบ (ไม่มีก็เว้นว่าง ส่วนนี้จะไม่แสดง) ต้องการทราบว่าอยากแสดงอะไรเพิ่ม',
+    figure: null,
+    options: [
+      { v: 'basic', t: 'ชื่อ ศิลปิน และรายละเอียดสั้น ๆ (แบบปัจจุบัน)', d: 'พอสำหรับเปิดขาย', pro: 'กรอกเร็ว', con: 'ไม่มีรูปหรือเวลาการแสดง', rec: true },
+      { v: 'rich', t: 'เพิ่มรูปศิลปิน ตารางเวลา และลิงก์ตัวอย่างเพลง', d: 'ต้องเพิ่มฟิลด์ในระบบ', pro: 'น่าสนใจกว่า ช่วยการขาย', con: 'ต้องมีข้อมูลและรูปที่ได้รับอนุญาตใช้' },
+      { v: 'included', t: 'ระบุชัดว่าคอนเสิร์ตรวมในราคาตั๋ว หรือคิดแยก', d: 'ส่วนเสริมนี้ควรมีในทุกกรณี', pro: 'ลดคำถามจากลูกค้า', con: 'ต้องยืนยันนโยบายกับผู้จัด' },
+      { v: 'discuss', t: 'ขอคุยก่อน' },
+    ],
+  },
+  {
+    id: 'hold', title: 'ระยะเวลาถือที่นั่งก่อนชำระเงิน',
+    short: 'เวลาถือที่นั่ง',
+    context: 'ตอนนี้ถือที่นั่ง 15 นาที ถ้าลูกค้าชำระไม่ทันที่นั่งจะถูกปล่อย เวลาที่ยาวขึ้นช่วยลูกค้าที่โอนเงินช้า แต่ล็อกที่นั่งนานขึ้น',
+    figure: null,
+    options: [
+      { v: '15', t: '15 นาที (แบบปัจจุบัน)', d: 'เหมาะกับชำระด้วยบัตรหรือ QR', pro: 'ที่นั่งหมุนเวียนเร็ว', con: 'ถ้าลูกค้าชำระช้าต้องเริ่มใหม่', rec: true },
+      { v: '30', t: '30 นาที', d: 'เหมาะกับการโอนผ่านแอปธนาคาร', pro: 'ลูกค้าไม่เร่ง', con: 'ล็อกที่นั่งนานขึ้น' },
+      { v: 'mixed', t: 'ต่างกันตามวิธีชำระเงิน', d: 'เช่น บัตร 15 นาที โอนเงิน 30 นาที', pro: 'เหมาะกับแต่ละช่องทาง', con: 'กติกาซับซ้อนขึ้น' },
+      { v: 'discuss', t: 'ขอคุยก่อน' },
+    ],
+  },
+];
+document.getElementById('decision-count').textContent = decisions.length;
+
+/* ---------- state ---------- */
+const KEY = 'riverlife.client-decisions.v1';
+let state = { answers: {}, general: '', name: '', org: '' };
+try { state = Object.assign(state, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const answerOf = (id) => state.answers[id] || {};
+const optionLabel = (d, v) => (d.options.find((o) => o.v === v) || {}).t || '';
+const SIZES = [1, 2, 3, 4, 5, 6, 8, 10, 12];
+
+/* ---------- render decision slides ---------- */
+const host = document.getElementById('decision-slides');
+decisions.forEach((d, i) => {
+  const sec = document.createElement('section');
+  sec.className = 'slide';
+  sec.dataset.title = d.short;
+  sec.dataset.decision = d.id;
+  const opts = d.options.map((o) => `
+    <label class="opt">
+      <input type="radio" name="${d.id}" value="${o.v}">
+      <span>
+        <strong>${esc(o.t)} ${o.rec ? '<span class="badge rec">เราแนะนำ</span>' : ''}</strong>
+        ${o.d ? `<span class="desc">${esc(o.d)}</span>` : ''}
+        ${o.pro || o.con ? `<span class="pc">${o.pro ? `<span class="pro">＋ ${esc(o.pro)}</span>` : ''}${o.con ? `<span class="con">－ ${esc(o.con)}</span>` : ''}</span>` : ''}
+      </span>
+    </label>`).join('');
+  const sizes = d.sizes ? `
+    <fieldset class="notes" style="border:0;padding:0;margin:14px 0 0">
+      <legend style="color:#b3c0d0;font-size:14px;padding:0">ขนาดโต๊ะ (ที่นั่ง) ที่อยากให้มีในผัง เลือกได้หลายขนาด</legend>
+      <div class="sizes">${SIZES.map((n) => `<label class="size"><input type="checkbox" name="want-sizes" value="${n}"> ${n} ที่นั่ง</label>`).join('')}</div>
+    </fieldset>` : '';
+  sec.innerHTML = `
+    <div class="slide-inner">
+      <span class="eyebrow">ขอการตัดสินใจ ${i + 1} / ${decisions.length}</span>
+      <h2>${esc(d.title)}</h2>
+      <div class="why">
+        <p class="lead">${esc(d.context)}</p>
+        ${d.figure ? `<figure class="fig" style="margin:0">${d.figure()}<figcaption>${esc(d.figCaption || '')}</figcaption></figure>` : ''}
+      </div>
+      <div class="options" role="radiogroup" aria-label="${esc(d.title)}">${opts}</div>
+      ${sizes}
+      <div class="notes">
+        <label for="note-${d.id}">หมายเหตุหรือเงื่อนไขเพิ่มเติม (ไม่บังคับ)</label>
+        <textarea id="note-${d.id}" data-note="${d.id}"></textarea>
+      </div>
+      <p class="answered" id="ans-${d.id}" role="status"></p>
+    </div>`;
+  host.appendChild(sec);
+});
+
+/* index of decisions on the intro slide */
+document.getElementById('decision-index').innerHTML = decisions.map((d, i) =>
+  `<button class="card" style="text-align:left;cursor:pointer" type="button" data-goto-decision="${d.id}"><span class="badge" id="idx-${d.id}">ยังไม่ตอบ</span><h3 style="margin-top:6px">${i + 1}. ${esc(d.short)}</h3></button>`).join('');
+
+/* restore saved answers into the controls */
+decisions.forEach((d) => {
+  const a = answerOf(d.id);
+  if (a.choice) { const r = document.querySelector(`input[name="${d.id}"][value="${a.choice}"]`); if (r) r.checked = true; }
+  (a.sizes || []).forEach((n) => { const c = document.querySelector(`input[name="want-sizes"][value="${n}"]`); if (c) c.checked = true; });
+  const ta = document.getElementById('note-' + d.id); if (ta) ta.value = a.note || '';
+});
+['name', 'org'].forEach((k) => { document.getElementById('who-' + k).value = state[k] || ''; });
+document.getElementById('general-notes').value = state.general || '';
+
+function refreshDecisionUI() {
+  decisions.forEach((d) => {
+    const a = answerOf(d.id);
+    const badge = document.getElementById('idx-' + d.id);
+    const line = document.getElementById('ans-' + d.id);
+    if (a.choice) {
+      badge.textContent = 'ตอบแล้ว'; badge.className = 'badge done';
+      line.textContent = '✓ บันทึกคำตอบแล้ว: ' + optionLabel(d, a.choice);
+    } else { badge.textContent = 'ยังไม่ตอบ'; badge.className = 'badge'; line.textContent = ''; }
+  });
+}
+refreshDecisionUI();
+
+function collect() {
+  decisions.forEach((d) => {
+    const r = document.querySelector(`input[name="${d.id}"]:checked`);
+    const a = { choice: r ? r.value : '', note: (document.getElementById('note-' + d.id) || {}).value || '' };
+    if (d.sizes) a.sizes = [...document.querySelectorAll('input[name="want-sizes"]:checked')].map((c) => Number(c.value));
+    state.answers[d.id] = a;
+  });
+  state.name = document.getElementById('who-name').value;
+  state.org = document.getElementById('who-org').value;
+  state.general = document.getElementById('general-notes').value;
+  save(); refreshDecisionUI(); renderSummary();
+}
+document.getElementById('decision-slides').addEventListener('input', collect);
+document.getElementById('summary-slide').addEventListener('input', collect);
+
+/* ---------- summary ---------- */
+function summaryRows() {
+  return decisions.map((d) => {
+    const a = answerOf(d.id);
+    let text = a.choice ? optionLabel(d, a.choice) : '';
+    if (d.sizes && (a.sizes || []).length) text += (text ? ' · ' : '') + 'ขนาดที่ต้องการ: ' + a.sizes.join(', ') + ' ที่นั่ง';
+    return { id: d.id, title: d.short, answer: text, note: a.note || '' };
+  });
+}
+function renderSummary() {
+  const rows = summaryRows();
+  const done = rows.filter((r) => r.answer).length;
+  document.getElementById('summary-status').innerHTML = done === rows.length
+    ? '<span style="color:var(--ok)">ตอบครบทุกเรื่องแล้ว</span> ตรวจทานด้านล่างแล้วคัดลอกหรือดาวน์โหลดส่งกลับได้เลย'
+    : `ตอบแล้ว <b class="num">${done}</b> จาก ${rows.length} เรื่อง เรื่องที่ยังไม่ตอบแสดงเป็นสีส้ม`;
+  document.querySelector('#summary-table tbody').innerHTML = rows.map((r) =>
+    `<tr><td>${esc(r.title)}</td><td>${r.answer ? esc(r.answer) : '<span class="pending">ยังไม่ตอบ</span>'}</td><td>${esc(r.note)}</td></tr>`).join('');
+}
+function summaryText() {
+  const lines = ['River Life · สรุปคำตอบของลูกค้า', `วันที่: ${new Date().toLocaleDateString('th-TH')}`];
+  if (state.name || state.org) lines.push(`ผู้ตอบ: ${state.name} ${state.org ? '(' + state.org + ')' : ''}`);
+  lines.push('');
+  summaryRows().forEach((r, i) => {
+    lines.push(`${i + 1}. ${r.title}\n   คำตอบ: ${r.answer || '(ยังไม่ตอบ)'}${r.note ? '\n   หมายเหตุ: ' + r.note : ''}`);
+  });
+  if (state.general) lines.push('', 'เรื่องอื่น ๆ: ' + state.general);
+  return lines.join('\n');
+}
+const toast = (m) => { const t = document.getElementById('toast'); t.textContent = m; setTimeout(() => { if (t.textContent === m) t.textContent = ''; }, 4000); };
+document.getElementById('copy-summary').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(summaryText()); toast('คัดลอกสรุปแล้ว วางส่งกลับได้เลย'); }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = summaryText(); document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('คัดลอกสรุปแล้ว วางส่งกลับได้เลย'); } catch (e2) { toast('คัดลอกไม่สำเร็จ ใช้ปุ่มดาวน์โหลดแทน'); }
+    ta.remove();
+  }
+});
+document.getElementById('download-summary').addEventListener('click', () => {
+  const data = { project: 'River Life', exported_at: new Date().toISOString(), respondent: { name: state.name, org: state.org }, answers: summaryRows(), general_notes: state.general };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  a.download = 'river-life-client-decisions.json'; a.click(); URL.revokeObjectURL(a.href);
+  toast('ดาวน์โหลดไฟล์แล้ว');
+});
+document.getElementById('print-summary').addEventListener('click', () => window.print());
+document.getElementById('reset-answers').addEventListener('click', () => {
+  if (!confirm('ล้างคำตอบทั้งหมดหรือไม่?')) return;
+  state = { answers: {}, general: '', name: '', org: '' }; save(); location.reload();
+});
+
+/* ---------- navigation ---------- */
+const slides = [...document.querySelectorAll('.slide')];
+const jump = document.getElementById('jump');
+jump.innerHTML = slides.map((s, i) => `<option value="${i}">${i + 1}. ${esc(s.dataset.title || '')}</option>`).join('');
+let index = 0;
+function show(n, push = true) {
+  index = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((s, i) => s.classList.toggle('is-active', i === index));
+  slides[index].scrollTop = 0;
+  document.getElementById('progress').style.width = ((index + 1) / slides.length * 100) + '%';
+  document.getElementById('where').textContent = `${index + 1} / ${slides.length}`;
+  document.getElementById('prev').disabled = index === 0;
+  document.getElementById('next').disabled = index === slides.length - 1;
+  jump.value = String(index);
+  if (push) history.replaceState(null, '', '#' + (index + 1));
+  if (slides[index].id === 'summary-slide') renderSummary();
+}
+document.getElementById('prev').addEventListener('click', () => show(index - 1));
+document.getElementById('next').addEventListener('click', () => show(index + 1));
+jump.addEventListener('change', () => show(Number(jump.value)));
+document.getElementById('decision-index').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-goto-decision]'); if (!b) return;
+  show(slides.findIndex((s) => s.dataset.decision === b.dataset.gotoDecision));
+});
+document.addEventListener('keydown', (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'radio' && e.target.type !== 'checkbox') return;
+  if (e.target.tagName === 'INPUT' && e.target.type === 'radio' && /^Arrow(Up|Down)$/.test(e.key)) return;
+  if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); show(index + 1); }
+  if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); show(index - 1); }
+  if (e.key === 'Home') show(0);
+  if (e.key === 'End') show(slides.length - 1);
+  if (e.key === 'f' || e.key === 'F') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); }
+});
+window.addEventListener('hashchange', () => { const n = parseInt(location.hash.slice(1), 10); if (n) show(n - 1, false); });
+show((parseInt(location.hash.slice(1), 10) || 1) - 1, false);
+renderSummary();
+</script>
+</body>
+</html>

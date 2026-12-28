@@ -1,3 +1,4 @@
+import { seatLabel } from "./seatLabel";
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { api, money } from "../../data/api";
@@ -85,8 +86,8 @@ export default function CruiseBookingComplete({
                 )}
                 <p>{detail.pier}</p>
                 <strong>
-                  {en ? "Seat" : "ที่นั่ง"} {ticket.table_id} · {ticket.ordinal}
-                  /{detail.guest_count}
+                  {seatLabel(ticket.table_id, en)} · {ticket.ordinal}/
+                  {detail.guest_count}
                 </strong>
                 <div className="cruise-ticket-qr">
                   <QRCodeSVG value={ticket.id} size={180} marginSize={4} />

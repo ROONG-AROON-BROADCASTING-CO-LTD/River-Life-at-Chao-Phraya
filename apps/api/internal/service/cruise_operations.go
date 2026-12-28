@@ -129,8 +129,8 @@ func (s *Service) confirmCruisePayment(ctx context.Context, id, actor, reference
 	var total, guests int
 	var expires time.Time
 	var tables, seatIDs []string
-	var terms []byte
-	err = tx.QueryRow(ctx, `SELECT r.status,r.total,r.guest_count,r.expires_at,r.table_ids,r.customer_name,r.customer_phone,u.email,r.terms,r.seat_ids FROM cruise_reservations r JOIN users u ON u.id=r.user_id WHERE r.id=$1 FOR UPDATE OF r`, id).Scan(&status, &total, &guests, &expires, &tables, &name, &phone, &email, &terms, &seatIDs)
+	var terms, extraSeatJSON []byte
+	err = tx.QueryRow(ctx, `SELECT r.status,r.total,r.guest_count,r.expires_at,r.table_ids,r.customer_name,r.customer_phone,u.email,r.terms,r.seat_ids,r.extra_seats FROM cruise_reservations r JOIN users u ON u.id=r.user_id WHERE r.id=$1 FOR UPDATE OF r`, id).Scan(&status, &total, &guests, &expires, &tables, &name, &phone, &email, &terms, &seatIDs, &extraSeatJSON)
 	if err != nil {
 		return CruiseReservationDetail{}, err
 	}
@@ -175,6 +175,8 @@ func (s *Service) confirmCruisePayment(ctx context.Context, id, actor, reference
 		tables = seatIDs
 		booking.TableIDs = seatIDs
 	}
+	extraSeats := map[string]int{}
+	_ = json.Unmarshal(extraSeatJSON, &extraSeats)
 	ordinal := 1
 	for _, table := range tables {
 		seats := 1
@@ -182,6 +184,7 @@ func (s *Service) confirmCruisePayment(ctx context.Context, id, actor, reference
 			if err = tx.QueryRow(ctx, `SELECT seats FROM sailing_tables WHERE sailing_id=$1 AND id=$2`, sailing, table).Scan(&seats); err != nil {
 				return CruiseReservationDetail{}, err
 			}
+			seats += extraSeats[table]
 		}
 		for n := 0; n < seats && ordinal <= guests; n++ {
 			ticketID := "RLC1." + Token()

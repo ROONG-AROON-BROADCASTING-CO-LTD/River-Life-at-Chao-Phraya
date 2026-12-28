@@ -1,17 +1,53 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
 import type { Language } from "../../data/i18n";
 import type { SailingTable } from "../../data/cruises";
 import type { PreviewTable } from "../../data/bookingPreviewPlan";
 import DetailedDeckPlan from "./DetailedDeckPlan";
+import TableLayoutTemplates from "./TableLayoutTemplates";
 
 // Plan coordinates share the customer deck plan's 1000 x 580 drawing space.
 const WIDTH = 1000;
 const HEIGHT = 580;
-const MARGIN = 50;
-const SNAP = 10;
+// Published sailings only accept tables inside these bounds, so the editor keeps to them.
+const MIN_X = 200;
+const MAX_X = 800;
+const MIN_Y = 110;
+const MAX_Y = 470;
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
-const snap = (value: number) => Math.round(value / SNAP) * SNAP;
+export const GRID_SIZES = [10, 20, 30, 40, 50, 60];
+const GRID_KEY = "riverlife.seating.grid";
+
+type Grid = { snap: boolean; show: boolean; size: number };
+const defaultGrid: Grid = { snap: true, show: true, size: 20 };
+function readGrid(): Grid {
+  try {
+    const saved = JSON.parse(localStorage.getItem(GRID_KEY) || "{}");
+    return {
+      snap: saved.snap !== false,
+      show: saved.show !== false,
+      size: GRID_SIZES.includes(saved.size) ? saved.size : defaultGrid.size,
+    };
+  } catch {
+    return defaultGrid;
+  }
+}
+// Grid lines start at the top-left corner of the placeable area, so the area's edges
+// are always grid lines. A position is the nearest grid point inside the bounds; with
+// the grid off it is only rounded to a whole unit.
+export function place(value: number, min: number, max: number, grid: Grid) {
+  if (!grid.snap) return clamp(Math.round(value), min, max);
+  const steps = Math.floor((max - min) / grid.size);
+  return (
+    min + clamp(Math.round((value - min) / grid.size), 0, steps) * grid.size
+  );
+}
 const placed = (table: SailingTable) => !!table.x && !!table.y;
 
 // Same mapping the customer booking page uses, so the preview shows what guests see.
@@ -44,18 +80,28 @@ export default function AdminSeatingEditor({
   selected,
   onSelect,
   onMove,
+  onReplaceTables,
 }: {
   tables: SailingTable[];
   language: Language;
   selected: number | null;
   onSelect: (index: number | null) => void;
   onMove: (index: number, x: number, y: number) => void;
+  onReplaceTables: (tables: SailingTable[]) => void;
 }) {
   const en = language === "en";
   const t = (th: string, english: string) => (en ? english : th);
   const [deck, setDeck] = useState<"upper" | "lower">("upper");
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<number | null>(null);
+  const [grid, setGrid] = useState<Grid>(readGrid);
+  useEffect(() => {
+    try {
+      localStorage.setItem(GRID_KEY, JSON.stringify(grid));
+    } catch {
+      /* a blocked store only loses the remembered grid choice */
+    }
+  }, [grid]);
 
   const toPlan = (event: PointerEvent) => {
     const element = svg.current;
@@ -66,12 +112,13 @@ export default function AdminSeatingEditor({
     point.y = event.clientY;
     const local = point.matrixTransform(matrix.inverse());
     return {
-      x: clamp(snap(local.x), MARGIN, WIDTH - MARGIN),
-      y: clamp(snap(local.y), MARGIN, HEIGHT - MARGIN),
+      x: place(local.x, MIN_X, MAX_X, grid),
+      y: place(local.y, MIN_Y, MAX_Y, grid),
     };
   };
   const nudge = (event: KeyboardEvent, index: number, table: SailingTable) => {
-    const step = event.shiftKey ? 50 : SNAP;
+    const unit = grid.snap ? grid.size : 10;
+    const step = event.shiftKey ? unit * 5 : unit;
     const dx =
       event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0;
     const dy =
@@ -80,14 +127,21 @@ export default function AdminSeatingEditor({
     event.preventDefault();
     onMove(
       index,
-      clamp((table.x || 500) + dx, MARGIN, WIDTH - MARGIN),
-      clamp((table.y || 290) + dy, MARGIN, HEIGHT - MARGIN),
+      place((table.x || 500) + dx, MIN_X, MAX_X, grid),
+      place((table.y || 290) + dy, MIN_Y, MAX_Y, grid),
     );
   };
 
   const onDeck = tables
     .map((table, index) => ({ table, index }))
     .filter(({ table }) => table.deck === deck);
+  const snapAll = () =>
+    tables.forEach((table, index) => {
+      if (!placed(table)) return;
+      const x = place(table.x ?? 0, MIN_X, MAX_X, grid);
+      const y = place(table.y ?? 0, MIN_Y, MAX_Y, grid);
+      if (x !== table.x || y !== table.y) onMove(index, x, y);
+    });
   const unplaced = onDeck.filter(({ table }) => !placed(table)).length;
 
   return (
@@ -107,10 +161,46 @@ export default function AdminSeatingEditor({
           </button>
         ))}
       </div>
+      <div className="rx-seating-grid" role="group" aria-label={t("ตาราง", "Grid")}>
+        <label>
+          <input
+            type="checkbox"
+            checked={grid.snap}
+            onChange={(e) => setGrid({ ...grid, snap: e.target.checked })}
+          />
+          {t("จัดโต๊ะให้ตรงตาราง", "Snap tables to grid")}
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={grid.show && grid.snap}
+            disabled={!grid.snap}
+            onChange={(e) => setGrid({ ...grid, show: e.target.checked })}
+          />
+          {t("แสดงตาราง", "Show grid")}
+        </label>
+        <label>
+          {t("ขนาดช่อง", "Grid size")}
+          <select
+            value={grid.size}
+            disabled={!grid.snap}
+            onChange={(e) => setGrid({ ...grid, size: Number(e.target.value) })}
+          >
+            {GRID_SIZES.map((size) => (
+              <option key={size} value={size}>
+                {size}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" disabled={!grid.snap} onClick={snapAll}>
+          {t("จัดทุกโต๊ะเข้าตาราง", "Snap all tables to grid")}
+        </button>
+      </div>
       <p>
         {t(
-          "ลากโต๊ะเพื่อจัดตำแหน่ง หรือกดโต๊ะแล้วใช้ปุ่มลูกศร (Shift = ก้าวใหญ่) พิกัด X/Y ด้านล่างจะอัปเดตเอง",
-          "Drag a table to place it, or select it and use the arrow keys (Shift = larger step). The X/Y fields below update automatically.",
+          "ลากโต๊ะเพื่อจัดตำแหน่ง โต๊ะจะเข้าตารางเสมอ (ปิดได้ด้านบน) หรือกดโต๊ะแล้วใช้ปุ่มลูกศร (Shift = 5 ช่อง) พิกัด X/Y ด้านล่างจะอัปเดตเอง",
+          "Drag a table to place it; it snaps to the grid (turn that off above). Or select it and use the arrow keys (Shift = 5 cells). The X/Y fields below update automatically.",
         )}
       </p>
       {unplaced > 0 && (
@@ -145,12 +235,14 @@ export default function AdminSeatingEditor({
         <defs>
           <pattern
             id="rx-grid"
-            width="50"
-            height="50"
+            x={MIN_X}
+            y={MIN_Y}
+            width={grid.size}
+            height={grid.size}
             patternUnits="userSpaceOnUse"
           >
             <path
-              d="M50 0H0V50"
+              d={`M${grid.size} 0H0V${grid.size}`}
               fill="none"
               stroke="#2c3648"
               strokeWidth=".6"
@@ -166,8 +258,19 @@ export default function AdminSeatingEditor({
         />
         <path
           d="M43 290 Q78 61 237 55 H875 Q932 55 932 110 V470 Q932 525 875 525 H237 Q78 519 43 290Z"
-          fill="url(#rx-grid)"
+          fill="#161e2c"
           stroke="#43506a"
+          pointerEvents="none"
+        />
+        <rect
+          x={MIN_X}
+          y={MIN_Y}
+          width={MAX_X - MIN_X}
+          height={MAX_Y - MIN_Y}
+          fill={grid.snap && grid.show ? "url(#rx-grid)" : "none"}
+          stroke="#43506a"
+          strokeDasharray="4 6"
+          data-testid="seating-grid"
           pointerEvents="none"
         />
         <rect
@@ -222,7 +325,7 @@ export default function AdminSeatingEditor({
               role="button"
               tabIndex={0}
               aria-pressed={active}
-              aria-label={`${t("โต๊ะ", "Table")} ${table.id || index + 1} · ${table.seats} ${t("ที่นั่ง", "seats")} · X ${x}, Y ${y}`}
+              aria-label={`${t("โต๊ะ", "Table")} ${table.id || index + 1} · ${table.seats} ${t("ที่นั่ง", "seats")} · X ${x}, Y ${y}${(table.max_extra_seats ?? 0) > 0 ? ` · ${t("เพิ่มที่นั่งได้", "extra seats")} ${table.max_extra_seats}` : ""}`}
               className={`rx-seating-table${active ? " is-active" : ""}`}
               transform={`translate(${x} ${y})`}
               onPointerDown={(event) => {
@@ -253,6 +356,7 @@ export default function AdminSeatingEditor({
           );
         })}
       </svg>
+      <TableLayoutTemplates tables={tables} en={en} onLoad={onReplaceTables} />
       <details className="rx-seating-preview">
         <summary>
           {t(

@@ -95,10 +95,14 @@ func TestRouteInventory(t *testing.T) {
 		"GET /api/v1/dashboard/admin/menu-items":                                  true,
 		"POST /api/v1/dashboard/admin/menu-items":                                 true,
 		"POST /api/v1/dashboard/admin/menu-items/:id/archive":                     true,
+		"POST /api/v1/dashboard/admin/menu-items/import-sailings":                 true,
 		"GET /api/v1/cruise-menu-categories":                                      true,
 		"GET /api/v1/dashboard/admin/menu-categories":                             true,
 		"POST /api/v1/dashboard/admin/menu-categories":                            true,
 		"POST /api/v1/dashboard/admin/menu-categories/:id/archive":                true,
+		"GET /api/v1/dashboard/admin/table-templates":                             true,
+		"POST /api/v1/dashboard/admin/table-templates":                            true,
+		"DELETE /api/v1/dashboard/admin/table-templates/:id":                      true,
 	}
 	routes := (&Server{}).Router().Routes()
 	if len(routes) != len(want) {
@@ -132,6 +136,9 @@ func TestErrorResponses(t *testing.T) {
 		{"invalid menu item", service.ErrInvalidMenuItem, 400, service.ErrInvalidMenuItem.Error()},
 		{"duplicate category", service.ErrDuplicateCategory, 409, service.ErrDuplicateCategory.Error()},
 		{"invalid category", service.ErrInvalidCategory, 400, service.ErrInvalidCategory.Error()},
+		{"duplicate template", service.ErrDuplicateTemplate, 409, service.ErrDuplicateTemplate.Error()},
+		{"invalid template", service.ErrInvalidTemplate, 400, service.ErrInvalidTemplate.Error()},
+		{"missing template", service.ErrTemplateNotFound, 404, service.ErrTemplateNotFound.Error()},
 		{"internal", errors.New("private database details"), 500, "ระบบไม่พร้อม กรุณาลองใหม่"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

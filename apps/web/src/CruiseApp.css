@@ -1152,3 +1152,23 @@
     flex: 1 1 45%;
   }
 }
+.rx-seating-grid,
+.rx-layout-row {
+  display: flex;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  margin: 10px 0;
+}
+.rx-seating-grid label {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.rx-layout-templates {
+  margin: 12px 0;
+}
+.rx-layout-row label {
+  display: grid;
+  gap: 4px;
+}

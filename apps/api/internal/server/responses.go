@@ -31,6 +31,18 @@ func fail(c *gin.Context, err error) {
 		code = 400
 		msg = err.Error()
 	}
+	if errors.Is(err, service.ErrDuplicateTemplate) {
+		code = 409
+		msg = err.Error()
+	}
+	if errors.Is(err, service.ErrInvalidTemplate) {
+		code = 400
+		msg = err.Error()
+	}
+	if errors.Is(err, service.ErrTemplateNotFound) {
+		code = 404
+		msg = err.Error()
+	}
 	if errors.Is(err, service.ErrDuplicateMenuItem) {
 		code = 409
 		msg = err.Error()

@@ -196,7 +196,9 @@ test("card tokenization keeps four steps and cannot submit twice when hosted for
   await expect(
     page.getByRole("heading", { name: "จองสำเร็จเรียบร้อย" }),
   ).toBeVisible();
-  await expect(page.locator(".cruise-boarding-ticket")).toContainText("U01:1");
+  await expect(page.locator(".cruise-boarding-ticket")).toContainText(
+    "โต๊ะ U01 ที่นั่ง 1",
+  );
   expect(state.charges).toBe(1);
 });
 
@@ -262,7 +264,9 @@ test("mobile banking authorization returns to the same reservation without creat
   expect(state.statusReads).toBe(1);
   // StrictMode may replay read effects; monetary POSTs must still happen once.
   expect(state.detailReads).toBeGreaterThanOrEqual(2);
-  await expect(page.locator(".cruise-boarding-ticket")).toContainText("U01:1");
+  await expect(page.locator(".cruise-boarding-ticket")).toContainText(
+    "โต๊ะ U01 ที่นั่ง 1",
+  );
 });
 
 for (const kind of ["cancel", "invalid"] as const)

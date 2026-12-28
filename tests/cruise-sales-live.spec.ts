@@ -206,7 +206,8 @@ test("real browser → API → PostgreSQL: draft, extras, payment verification, 
         },
       },
     );
-    expect(image.status()).toBe(201);
+    // 201 for a new picture, 200 when the same bytes are already stored.
+    expect([200, 201]).toContain(image.status());
     const imageURL = (await image.json()).url;
     expect((await page.request.get(imageURL)).status()).toBe(200);
     const departure = new Date(Date.now() + 86400000),
@@ -287,10 +288,6 @@ test("real browser → API → PostgreSQL: draft, extras, payment verification, 
         fullPage: true,
       });
     }
-    await expect(
-      userPage.getByRole("button", { name: "จองทั้งโต๊ะ", exact: true }),
-    ).toHaveCount(0);
-    await userPage.getByLabel("จำนวนผู้ร่วมเดินทาง").fill("3");
     for (const n of [1, 2, 3])
       await userPage
         .getByRole("button", { name: `เก้าอี้ U01:${n}`, exact: true })
@@ -352,7 +349,7 @@ test("real browser → API → PostgreSQL: draft, extras, payment verification, 
         )
       ).status(),
     ).toBe(409);
-    await adminPage.reload();
+    await adminPage.goto("/dashboard#payments");
     const order = adminPage
       .locator(".rx-info")
       .filter({ hasText: reservation.id })

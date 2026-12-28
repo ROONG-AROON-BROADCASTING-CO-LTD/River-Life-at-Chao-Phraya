@@ -68,9 +68,6 @@ test("live booking sends a single chair and its server catalogue price (API fixt
   await page.goto("/booking");
   const root = page.locator(".booking-preview");
   await root.locator("#sale-sailing").selectOption("chair-sailing");
-  await expect(
-    root.getByRole("button", { name: "จองทั้งโต๊ะ", exact: true }),
-  ).toHaveCount(0);
   await root.getByRole("button", { name: "โต๊ะ U01", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "เก้าอี้ U01:1", exact: true }),
@@ -91,7 +88,7 @@ test("live booking sends a single chair and its server catalogue price (API fixt
     guest_count: 1,
     expected_total: 210000,
   });
-  await expect(root).toContainText("U01:2");
+  await expect(root).toContainText("โต๊ะ U01 ที่นั่ง 2");
 });
 for (const width of [390, 1440]) {
   test(`single chair preview, price and guest validation (${width}px)`, async ({

@@ -245,6 +245,29 @@ export default function MenuLibrary({
       setBusy(false);
     }
   }
+  async function importFromSailings() {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const result = await api<{
+        added: number;
+        existing: number;
+        skipped: number;
+      }>("/dashboard/admin/menu-items/import-sailings", { method: "POST" });
+      setMessage(
+        t(
+          `นำเข้าแล้ว ${result.added} รายการ · มีในคลังอยู่แล้ว ${result.existing} · ข้าม ${result.skipped}`,
+          `Imported ${result.added} · already in library ${result.existing} · skipped ${result.skipped}`,
+        ),
+      );
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Import failed");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function archive(item: LibraryItem, archived: boolean) {
     setBusy(true);
     setError("");
@@ -263,7 +286,19 @@ export default function MenuLibrary({
   }
 
   return (
-    <details className="rx-library">
+    <details
+      className="rx-library"
+      onKeyDown={(event) => {
+        // This panel sits inside the sailing form; Enter must not save the sailing.
+        const target = event.target as HTMLInputElement;
+        if (
+          event.key === "Enter" &&
+          target.tagName === "INPUT" &&
+          target.type !== "file"
+        )
+          event.preventDefault();
+      }}
+    >
       <summary>
         {t("คลังเมนู (ใช้ซ้ำได้)", "Menu library (reuse items)")} (
         {items.length})
@@ -308,6 +343,16 @@ export default function MenuLibrary({
         <button type="button" onClick={() => setEditing(blank())}>
           {t("สร้างรายการใหม่ในคลัง", "New library item")}
         </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void importFromSailings()}
+        >
+          {t(
+            "นำเข้าบริการเสริมจากรอบเรือที่มีอยู่",
+            "Import all extras from existing sailings",
+          )}
+        </button>
       </div>
       {editing && (
         <div className="rx-library-form" role="group">
@@ -319,7 +364,6 @@ export default function MenuLibrary({
           <label>
             {t("ชื่อรายการ", "Name")}
             <input
-              required
               maxLength={200}
               value={editing.name}
               onChange={(e) => setEditing({ ...editing, name: e.target.value })}

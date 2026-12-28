@@ -40,7 +40,9 @@ for (const width of [390, 1440])
     await page
       .getByRole("button", { name: "เก้าอี้ U01:1", exact: true })
       .click();
-    await expect(page.locator(".bp-summary")).toContainText("U01:1");
+    await expect(page.locator(".bp-summary")).toContainText(
+      "โต๊ะ U01 ที่นั่ง 1",
+    );
     await expect(
       page.getByRole("button", { name: "ถัดไป", exact: true }),
     ).toBeEnabled();

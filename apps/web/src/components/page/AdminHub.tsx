@@ -121,7 +121,10 @@ export default function AdminHub({
         role="tabpanel"
         aria-labelledby={`rx-hub-tab-${active}`}
       >
-        {active === "sailings" && <CruiseAdmin language={language} />}
+        {/* Stays mounted so unsaved sailing edits survive a trip to another tab. */}
+        <div hidden={active !== "sailings"}>
+          <CruiseAdmin language={language} />
+        </div>
         {active === "payments" && <CruisePayments language={language} />}
         {active === "team" && (
           <AdminManagement

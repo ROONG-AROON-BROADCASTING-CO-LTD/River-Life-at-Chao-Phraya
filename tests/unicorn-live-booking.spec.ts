@@ -100,7 +100,7 @@ test("3D booking keeps server chair availability, price and reservation IDs", as
   await page
     .getByRole("button", { name: "เก้าอี้ 3D U01:2", exact: true })
     .click();
-  await expect(root.locator(".bp-summary")).toContainText("U01:2");
+  await expect(root.locator(".bp-summary")).toContainText("โต๊ะ U01 ที่นั่ง 2");
   await expect(root.locator(".bp-summary")).toContainText("2,100");
   await root.getByRole("button", { name: "ผังละเอียด", exact: true }).click();
   await expect(
@@ -119,7 +119,7 @@ test("3D booking keeps server chair availability, price and reservation IDs", as
     guest_count: 1,
     expected_total: 210000,
   });
-  await expect(root).toContainText("U01:2");
+  await expect(root).toContainText("โต๊ะ U01 ที่นั่ง 2");
   expect(errors).toEqual([]);
 });
 

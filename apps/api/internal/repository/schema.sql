@@ -268,3 +268,24 @@ INSERT INTO menu_categories(id,name_th,name_en,sort_order,builtin) VALUES
 ON CONFLICT (id) DO NOTHING;
 CREATE UNIQUE INDEX IF NOT EXISTS menu_categories_unique_en ON menu_categories(lower(btrim(name_en))) WHERE NOT archived;
 CREATE UNIQUE INDEX IF NOT EXISTS menu_categories_unique_th ON menu_categories(lower(btrim(name_th))) WHERE NOT archived;
+
+-- Extra chairs a customer may add to a whole table, priced at the table's chair price,
+-- and an optional concert description shown with a sailing.
+ALTER TABLE sailing_tables ADD COLUMN IF NOT EXISTS max_extra_seats integer NOT NULL DEFAULT 0 CHECK(max_extra_seats BETWEEN 0 AND 10);
+ALTER TABLE cruise_reservations ADD COLUMN IF NOT EXISTS extra_seats jsonb NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE sailings ADD COLUMN IF NOT EXISTS concert jsonb NOT NULL DEFAULT '{}'::jsonb;
+
+-- A customer who books two or more whole tables can ask for them to be set up together.
+ALTER TABLE cruise_reservations ADD COLUMN IF NOT EXISTS combine_tables boolean NOT NULL DEFAULT false;
+
+-- Saved table/seat layouts the admin can load into any sailing. The tables are stored
+-- as a json list and checked by the API with the same limits as a published sailing.
+CREATE TABLE IF NOT EXISTS table_layout_templates (
+ id text PRIMARY KEY,
+ name text NOT NULL CHECK(char_length(btrim(name)) BETWEEN 1 AND 80),
+ tables jsonb NOT NULL,
+ created_by text NOT NULL DEFAULT '',
+ created_at timestamptz NOT NULL DEFAULT now(),
+ updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS table_layout_templates_name ON table_layout_templates(lower(btrim(name)));
