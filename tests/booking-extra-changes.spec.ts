@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { bookChairToReview } from "./helpers/buffet";
 
 test.use({
   baseURL: process.env.TEST_BASE_URL || "http://127.0.0.1:5178",
@@ -67,14 +68,9 @@ for (const change of ["price", "removed", "stock", "disabled"] as const) {
     });
     await page.clock.install();
     await page.goto("/booking");
-    await page
-      .getByRole("button", { name: "เก้าอี้ U01:1", exact: true })
-      .click();
+    await bookChairToReview(page, "U01:1");
     await page
       .getByRole("button", { name: "เพิ่ม QA food", exact: true })
-      .click();
-    await page
-      .getByRole("button", { name: "ตรวจสอบรายการ", exact: true })
       .click();
     await expect(page.locator(".bp-grand-total")).toContainText("1,800");
     changed = true;
@@ -82,9 +78,10 @@ for (const change of ["price", "removed", "stock", "disabled"] as const) {
     const notice = page.locator(".bp-extra-changes");
     await expect(notice).toBeVisible();
     await expect(notice).toContainText("QA food");
-    await expect(
-      page.locator(".bp-review-block").filter({ hasText: "แก้ไขบริการเสริม" }),
-    ).toContainText("QA food × 1");
+    // The item stays in the reservation summary, at the quote the customer saw.
+    await expect(page.locator(".bp-summary .bp-price-rows")).toContainText(
+      "QA food × 1",
+    );
     await expect(page.locator(".bp-grand-total")).toContainText("1,800");
     const pay = page.locator(".bp-summary .bp-primary");
     await expect(pay).toBeDisabled();

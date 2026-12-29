@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { bookChairToReview, payButton } from "./helpers/buffet";
 
 test.use({
   baseURL: process.env.TEST_BASE_URL || "http://localhost:3000",
@@ -79,14 +80,8 @@ async function existingHold(page: Page, cancelFails = false, expired = false) {
     await route.fulfill({ json });
   });
   await page.goto("/booking");
-  await page
-    .getByRole("button", { name: "เก้าอี้ U01:2", exact: true })
-    .click();
-  await page
-    .locator(".bp-summary")
-    .getByRole("button", { name: "ถัดไป", exact: true })
-    .click();
-  await page.getByRole("button", { name: /^ชำระเงิน ฿/ }).click();
+  await bookChairToReview(page, "U01:2");
+  await payButton(page).click();
   return {
     get attempts() {
       return attempts;
@@ -132,9 +127,10 @@ test("explicitly cancelling the previous hold retains the new chair and allows b
   await page
     .getByRole("button", { name: "ยกเลิกรายการเดิมเพื่อจองใหม่", exact: true })
     .click();
-  await expect(page.getByLabel("ชื่อผู้จอง *")).toHaveValue("Hold QA");
+  // The chair and the booking details stay as they were; only the old hold is gone.
   await expect(page.locator(".bp-summary")).toContainText("โต๊ะ U01 ที่นั่ง 2");
-  await page.getByRole("button", { name: /^ชำระเงิน ฿/ }).click();
+  await expect(page.locator(".bp-review-block", { hasText: "QA Guest" })).toBeVisible();
+  await payButton(page).click();
   await expect(page.locator(".payment-order-summary")).toContainText(
     "โต๊ะ U01 ที่นั่ง 2",
   );

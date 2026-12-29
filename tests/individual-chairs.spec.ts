@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { enterDetails, payButton, pickChair, pickSection, review } from "./helpers/buffet";
 
 test.use({
   baseURL: process.env.TEST_BASE_URL || "http://127.0.0.1:3100",
@@ -67,25 +68,23 @@ test("live booking sends a single chair and its server catalogue price (API fixt
   });
   await page.goto("/booking");
   const root = page.locator(".booking-preview");
-  await root.locator("#sale-sailing").selectOption("chair-sailing");
-  await root.getByRole("button", { name: "โต๊ะ U01", exact: true }).click();
+  // One guest. The account supplies the email, so only name and phone are typed.
+  await enterDetails(page, { name: "QA Chair", adults: 1 });
+  await pickSection(page);
+  // A chair someone else holds cannot be picked; a free one can.
   await expect(
-    page.getByRole("button", { name: "เก้าอี้ U01:1", exact: true }),
-  ).toBeDisabled();
-  await page
-    .getByRole("button", { name: "เก้าอี้ U01:2", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "เลือกเรียบร้อย", exact: true })
-    .click();
-  await root.getByRole("button", { name: "ถัดไป", exact: true }).click();
-  await root.getByLabel("ชื่อผู้จอง *", { exact: true }).fill("QA Chair");
-  await root.getByRole("button", { name: /^ชำระเงิน ฿/ }).click();
+    page.getByRole("button", { name: "ที่นั่ง U01 · 1", exact: true }),
+  ).toHaveCount(0);
+  await pickChair(page, "U01:2");
+  await review(page);
+  await payButton(page).click();
   await expect.poll(() => submitted).toBeTruthy();
   expect(submitted).toMatchObject({
     table_ids: [],
     seat_ids: ["U01:2"],
     guest_count: 1,
+    adults: 1,
+    children: 0,
     expected_total: 210000,
   });
   await expect(root).toContainText("โต๊ะ U01 ที่นั่ง 2");

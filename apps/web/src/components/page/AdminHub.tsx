@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { Language } from "../../data/i18n";
 import CruiseAdmin from "../cruise/CruiseAdmin";
+import SectionLayouts from "../cruise/SectionLayouts";
 import { CruisePayments } from "../cruise/CruiseOperations";
 import AdminManagement from "../staff/AdminManagement";
 import AdminDashboard from "./AdminDashboard";
 
-type TabId = "sailings" | "payments" | "team" | "legacy";
+type TabId = "sailings" | "layouts" | "payments" | "team" | "legacy";
 const tabs: {
   id: TabId;
   th: string;
@@ -19,6 +20,13 @@ const tabs: {
     en: "Sailings & menu",
     hintTh: "สร้างรอบ จัดผังโต๊ะ ตั้งราคา และเมนูเสริม",
     hintEn: "Create sailings, arrange tables, set prices and extras",
+  },
+  {
+    id: "layouts",
+    th: "ผังโซนเรือ",
+    en: "Section layouts",
+    hintTh: "จัดโซนและโต๊ะ Cruise Buffet ครั้งเดียว บันทึกเป็นเทมเพลตไว้ใช้กับทุกรอบ",
+    hintEn: "Set up Cruise Buffet sections and tables once, save as a template for every sailing",
   },
   {
     id: "payments",
@@ -125,6 +133,7 @@ export default function AdminHub({
         <div hidden={active !== "sailings"}>
           <CruiseAdmin language={language} />
         </div>
+        {active === "layouts" && <SectionLayouts language={language} />}
         {active === "payments" && <CruisePayments language={language} />}
         {active === "team" && (
           <AdminManagement

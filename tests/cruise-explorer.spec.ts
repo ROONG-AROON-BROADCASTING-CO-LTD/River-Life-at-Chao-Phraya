@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { enterDetails, payButton, pickChair, pickSection, review } from "./helpers/buffet";
 test.use({
   baseURL: process.env.TEST_BASE_URL || "http://localhost:3000",
   reducedMotion: "reduce",
@@ -174,24 +175,21 @@ for (const width of [390, 1440]) {
       });
     });
     await page.goto("/booking");
-    await page.getByLabel("เลือกรอบเดินทาง (เวลาไทย)").selectOption(sailing.id);
-    for (const n of [1, 2, 3])
-      await page
-        .getByRole("button", { name: `เก้าอี้ A1:${n}`, exact: true })
-        .click();
-    const next = page
-      .locator(".bp-summary")
-      .getByRole("button", { name: "ถัดไป", exact: true });
-    // Guests follow the chairs chosen; there is no separate guest field.
-    await expect(page.getByLabel("จำนวนผู้ร่วมเดินทาง")).toHaveCount(0);
-    await expect(next).toBeEnabled();
-    await page.getByRole("button", { name: "ชั้นล่าง", exact: true }).click();
+    // Three adults need three chairs; the sailing is the only one, so it is already chosen.
+    await enterDetails(page, { name: "QA Guest", adults: 3 });
+    await pickSection(page);
+    for (const n of [1, 2, 3]) await pickChair(page, `A1:${n}`);
+    // A table with no free chair on the lower deck cannot be picked, and the party is not
+    // asked for again: guests were given at the start.
     await expect(
       page.getByRole("button", { name: "โต๊ะ B1", exact: true }),
-    ).toBeDisabled();
-    await next.click();
-    await page.getByLabel("ชื่อผู้จอง *").fill("QA Guest");
-    await page.getByRole("button", { name: /^ชำระเงิน ฿/ }).click();
+    ).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "ที่นั่ง B1 · 1" })).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: /^ตรวจสอบรายการ/ }),
+    ).toBeEnabled();
+    await review(page);
+    await payButton(page).click();
     await expect(
       page.getByRole("heading", { name: "ชำระเงิน", exact: true }),
     ).toBeVisible();
@@ -202,12 +200,14 @@ for (const width of [390, 1440]) {
       combine_tables: false,
       extra_seats: {},
       guest_count: 3,
+      adults: 3,
+      children: 0,
       expected_total: 600000,
       extras: [],
       notes: "",
       requests: [],
       customer_name: "QA Guest",
-      customer_phone: "",
+      customer_phone: "0812345678",
     });
     expect(key.length).toBeGreaterThan(15);
     await expect(

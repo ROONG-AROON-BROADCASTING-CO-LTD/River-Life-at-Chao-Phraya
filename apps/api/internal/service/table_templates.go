@@ -32,10 +32,10 @@ func validTemplateTables(tables []SailingTable) bool {
 	}
 	seen := map[string]bool{}
 	for _, t := range tables {
-		if strings.TrimSpace(t.ID) == "" || len(t.ID) > 20 || strings.Contains(t.ID, ":") || seen[t.ID] ||
+		if !validBuffetSection(t.Section) || !validBuffetSide(t.Section, t.Side) || !validTableSeats(t.Seats) || strings.TrimSpace(t.ID) == "" || len(t.ID) > 20 || strings.Contains(t.ID, ":") || seen[t.ID] ||
 			(t.Deck != "upper" && t.Deck != "lower") || t.Seats < 1 || t.Seats > 20 || t.Price < 1 || t.Price > 100000000 ||
 			t.SeatPrice < 0 || t.SeatPrice > 100000000 || t.MaxExtraSeats < 0 || t.MaxExtraSeats > 10 || (t.MaxExtraSeats > 0 && t.SeatPrice <= 0) ||
-			t.X < 200 || t.X > 800 || t.Y < 110 || t.Y > 470 {
+			t.X < minTableX(t.Section) || t.X > 800 || t.Y < 110 || t.Y > 470 {
 			return false
 		}
 		seen[t.ID] = true
@@ -47,7 +47,7 @@ func validTemplateTables(tables []SailingTable) bool {
 func storedTables(tables []SailingTable) []SailingTable {
 	out := make([]SailingTable, len(tables))
 	for i, t := range tables {
-		out[i] = SailingTable{ID: t.ID, Deck: t.Deck, Seats: t.Seats, Price: t.Price, SeatPrice: t.SeatPrice, MaxExtraSeats: t.MaxExtraSeats, X: t.X, Y: t.Y}
+		out[i] = SailingTable{Section: t.Section, Side: buffetSide(t.Section), ID: t.ID, Deck: t.Deck, Seats: t.Seats, Price: t.Price, SeatPrice: t.SeatPrice, MaxExtraSeats: t.MaxExtraSeats, X: t.X, Y: t.Y}
 	}
 	return out
 }

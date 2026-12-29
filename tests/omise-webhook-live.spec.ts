@@ -113,7 +113,7 @@ test("real sandbox webhook fulfills once after closing checkout", async ({
           {
             id: "U01",
             deck: "upper",
-            seats: 1,
+            seats: 2,
             price: 2000,
             seat_price: 2000,
             x: 280,

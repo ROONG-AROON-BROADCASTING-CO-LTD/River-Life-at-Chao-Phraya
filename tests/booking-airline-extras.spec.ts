@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { bookChairToReview } from "./helpers/buffet";
 
 test.use({
   baseURL: process.env.TEST_BASE_URL || "http://127.0.0.1:5178",
@@ -67,9 +68,8 @@ for (const width of [390, 1440]) {
       await route.fulfill({ json });
     });
     await page.goto("/booking");
-    await page
-      .getByRole("button", { name: "เก้าอี้ U01:1", exact: true })
-      .click();
+    // Extras are offered on the review page, after details, section and chair.
+    await bookChairToReview(page, "U01:1");
     await expect(
       page.getByRole("heading", { name: "เติมเต็มมื้อพิเศษ" }),
     ).toBeVisible();
@@ -87,24 +87,18 @@ for (const width of [390, 1440]) {
     await page
       .locator(".bp-flight-extras")
       .screenshot({ path: test.info().outputPath(`extras-${width}.png`) });
-    await page
-      .getByRole("button", { name: "ตรวจสอบรายการ", exact: true })
-      .click();
-    await expect(page.locator(".bp-review-block")).toContainText(
+    // Both extras are itemised in the reservation summary.
+    await expect(page.locator(".bp-summary .bp-price-rows")).toContainText(
       "อาหารพิเศษ QA × 1",
     );
-    await expect(page.locator(".bp-review-block")).toContainText("ไวน์ QA × 1");
-    await page
-      .getByRole("button", { name: "แก้ไขบริการเสริม", exact: true })
-      .click();
+    await expect(page.locator(".bp-summary .bp-price-rows")).toContainText(
+      "ไวน์ QA × 1",
+    );
     await page
       .getByRole("button", { name: "ไม่เพิ่มบริการเสริม", exact: true })
       .click();
     await expect(page.locator(".bp-grand-total")).toContainText("1,200");
     await expect(page.locator(".bp-extra-selected")).toHaveCount(0);
-    await page
-      .getByRole("button", { name: "ตรวจสอบรายการ", exact: true })
-      .click();
-    await expect(page.locator(".bp-review-block")).not.toContainText("ไวน์ QA");
+    await expect(page.locator(".bp-summary")).not.toContainText("ไวน์ QA");
   });
 }

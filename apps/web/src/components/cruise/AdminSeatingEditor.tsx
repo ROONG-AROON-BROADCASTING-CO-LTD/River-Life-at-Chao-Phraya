@@ -8,6 +8,7 @@ import {
 import type { Language } from "../../data/i18n";
 import type { SailingTable } from "../../data/cruises";
 import type { PreviewTable } from "../../data/bookingPreviewPlan";
+import { sectionMinX } from "../../data/buffetSections";
 import DetailedDeckPlan from "./DetailedDeckPlan";
 import TableLayoutTemplates from "./TableLayoutTemplates";
 
@@ -103,7 +104,7 @@ export default function AdminSeatingEditor({
     }
   }, [grid]);
 
-  const toPlan = (event: PointerEvent) => {
+  const toPlan = (event: PointerEvent, section?: string) => {
     const element = svg.current;
     const matrix = element?.getScreenCTM();
     if (!element || !matrix) return null;
@@ -112,7 +113,7 @@ export default function AdminSeatingEditor({
     point.y = event.clientY;
     const local = point.matrixTransform(matrix.inverse());
     return {
-      x: place(local.x, MIN_X, MAX_X, grid),
+      x: place(local.x, sectionMinX(section), MAX_X, grid),
       y: place(local.y, MIN_Y, MAX_Y, grid),
     };
   };
@@ -127,7 +128,7 @@ export default function AdminSeatingEditor({
     event.preventDefault();
     onMove(
       index,
-      place((table.x || 500) + dx, MIN_X, MAX_X, grid),
+      place((table.x || 500) + dx, sectionMinX(table.section), MAX_X, grid),
       place((table.y || 290) + dy, MIN_Y, MAX_Y, grid),
     );
   };
@@ -138,7 +139,7 @@ export default function AdminSeatingEditor({
   const snapAll = () =>
     tables.forEach((table, index) => {
       if (!placed(table)) return;
-      const x = place(table.x ?? 0, MIN_X, MAX_X, grid);
+      const x = place(table.x ?? 0, sectionMinX(table.section), MAX_X, grid);
       const y = place(table.y ?? 0, MIN_Y, MAX_Y, grid);
       if (x !== table.x || y !== table.y) onMove(index, x, y);
     });
@@ -219,7 +220,7 @@ export default function AdminSeatingEditor({
         aria-label={t("ผังเรือสำหรับจัดโต๊ะ", "Vessel plan for placing tables")}
         onPointerMove={(event) => {
           if (drag.current === null) return;
-          const next = toPlan(event);
+          const next = toPlan(event, tables[drag.current]?.section);
           if (next) onMove(drag.current, next.x, next.y);
         }}
         onPointerUp={() => {

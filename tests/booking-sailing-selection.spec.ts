@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { enterDetails, pickChair, pickSection, review } from "./helpers/buffet";
 test.use({
   baseURL: process.env.TEST_BASE_URL || "http://127.0.0.1:5178",
   reducedMotion: "reduce",
@@ -28,7 +29,7 @@ const sailing = (id: string) => ({
   ],
 });
 for (const width of [390, 1440])
-  test(`one sailing opens chairs immediately (${width}px)`, async ({
+  test(`one sailing is chosen for the customer and opens its chairs (${width}px)`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 950 });
@@ -37,14 +38,15 @@ for (const width of [390, 1440])
     );
     await page.goto("/booking");
     await expect(page.locator("#sale-sailing")).toHaveValue("only-sailing");
-    await page
-      .getByRole("button", { name: "เก้าอี้ U01:1", exact: true })
-      .click();
+    await expect(page.locator(".bb-fixed")).toContainText("DEMO");
+    await enterDetails(page, { adults: 1 });
+    await pickSection(page);
+    await pickChair(page, "U01:1");
     await expect(page.locator(".bp-summary")).toContainText(
       "โต๊ะ U01 ที่นั่ง 1",
     );
     await expect(
-      page.getByRole("button", { name: "ถัดไป", exact: true }),
+      page.getByRole("button", { name: /^ตรวจสอบรายการ/ }),
     ).toBeEnabled();
   });
 test("multiple sailings preserve the selected sailing after returning and reload", async ({
@@ -58,9 +60,11 @@ test("multiple sailings preserve the selected sailing after returning and reload
   await page.locator("#sale-sailing").selectOption("second");
   await page.reload();
   await expect(page.locator("#sale-sailing")).toHaveValue("second");
-  await expect(
-    page.getByRole("button", { name: "เก้าอี้ U01:1", exact: true }),
-  ).toBeVisible();
+  // The booking carries on with that sailing, so its section list is offered.
+  await enterDetails(page, { adults: 1 });
+  // This sailing's tables belong to no section, so they are offered as one button under the plan.
+  await expect(page.locator(".bb-section")).toHaveCount(1);
+  await expect(page.locator(".bb-picked")).toHaveCount(0);
 });
 test("a linked sailing takes precedence over the remembered sailing", async ({
   page,
@@ -83,7 +87,9 @@ test("a no-longer-published selection does not silently select a different date"
   items = [sailing("first"), sailing("second")];
   await page.reload();
   await expect(page.locator("#sale-sailing")).toHaveValue("");
-  await expect(
-    page.getByRole("button", { name: "ถัดไป", exact: true }),
-  ).toBeDisabled();
+  await expect(page.locator(".bb-notice")).toContainText("ไม่เปิดรับจองแล้ว");
+  // The customer must choose again: the form will not move on without a sailing.
+  await enterDetails(page, { adults: 1 });
+  await expect(page.getByText("กรุณาเลือกรอบ", { exact: true }).last()).toBeVisible();
+  await expect(page.locator(".bb-decks")).toHaveCount(0);
 });

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { bookChairToReview, pickChair, review as goToReview } from "./helpers/buffet";
 test.use({
   baseURL: process.env.TEST_BASE_URL || "http://127.0.0.1:3320",
   reducedMotion: "reduce",
@@ -60,28 +61,11 @@ async function review(page: Page) {
     r.fulfill({ json: [] }),
   );
   await page.goto("/booking");
-  await page.locator("#sale-sailing").selectOption("recovery");
-  await expect(
-    page.getByRole("button", { name: "จองทั้งโต๊ะ", exact: true }),
-  ).toHaveCount(0);
-  await page.getByRole("button", { name: "โต๊ะ U01", exact: true }).click();
-  await page
-    .getByRole("button", { name: "เก้าอี้ U01:1", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "เลือกเรียบร้อย", exact: true })
-    .click();
-  const next = page
-    .locator(".bp-summary")
-    .getByRole("button", { name: "ถัดไป", exact: true });
-  await expect(
-    page.getByRole("heading", { name: "เติมเต็มมื้อพิเศษ" }),
-  ).toBeVisible();
+  // Details, the only section, one chair; the extra is chosen on the review page.
+  await bookChairToReview(page, "U01:1", { name: "Saved Name" });
   await page
     .getByRole("button", { name: "เพิ่ม QA food", exact: true })
     .click();
-  await next.click();
-  await page.getByLabel("ชื่อผู้จอง *").fill("Saved Name");
 }
 test("transient reservation failure retains review and idempotency key for retry (fixtures)", async ({
   page,
@@ -112,7 +96,9 @@ test("transient reservation failure retains review and idempotency key for retry
   await expect(page.locator(".booking-preview .bp-error")).toContainText(
     "Temporary test failure",
   );
-  await expect(page.getByLabel("ชื่อผู้จอง *")).toHaveValue("Saved Name");
+  await expect(
+    page.locator(".bp-review-block", { hasText: "Saved Name" }),
+  ).toBeVisible();
   await expect(page.locator(".bp-grand-total")).toContainText("2,700");
   await page.getByRole("button", { name: /^ชำระเงิน ฿/ }).click();
   await expect(page.locator(".bp-success")).toContainText("โต๊ะ U01 ที่นั่ง 1");
@@ -131,24 +117,19 @@ test("booking rejection preserves priced extras and contact details when changin
   await expect(page.locator(".booking-preview .bp-error")).toContainText(
     "อัปเดตผังล่าสุดแล้ว",
   );
-  await expect(page.locator("#sale-sailing")).toBeVisible();
-  await page.getByRole("button", { name: "โต๊ะ U01", exact: true }).click();
-  await page
-    .getByRole("button", { name: "เก้าอี้ U01:1", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "เก้าอี้ U01:2", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "เลือกเรียบร้อย", exact: true })
-    .click();
-  const next = page
-    .locator(".bp-summary")
-    .getByRole("button", { name: "ถัดไป", exact: true });
-  await next.click();
-  await expect(page.getByLabel("ชื่อผู้จอง *")).toHaveValue("Saved Name");
+  // Back on the seat page, with the message; the party and the extra are still there.
+  await expect(
+    page.getByRole("heading", { name: "เลือกโต๊ะและที่นั่งของคุณ" }),
+  ).toBeVisible();
+  await pickChair(page, "U01:1"); // untick: one chair per guest
+  await pickChair(page, "U01:2");
+  await goToReview(page);
+  await expect(
+    page.locator(".bp-review-block", { hasText: "Saved Name" }),
+  ).toBeVisible();
   await expect(page.locator(".bp-grand-total")).toContainText("2,700");
   await expect(page.locator(".bp-summary")).toContainText("QA food");
+  await expect(page.locator(".bp-summary")).toContainText("โต๊ะ U01 ที่นั่ง 2");
 });
 test("initial availability failure stays an error and can reload (fixtures)", async ({
   page,

@@ -1,0 +1,235 @@
+/* Cruise Buffet booking: details, section, seats, review. Uses the site's dark tokens. */
+.bb .bb-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 28px;
+  align-items: start;
+}
+@media (max-width: 960px) {
+  .bb .bb-layout { grid-template-columns: minmax(0, 1fr); }
+}
+.bb-main { min-width: 0; display: grid; gap: 20px; }
+.bb-summary { position: sticky; top: 90px; }
+@media (max-width: 960px) { .bb-summary { position: static; } }
+
+.bb-notice {
+  margin: 0 0 8px;
+  padding: 12px 16px;
+  border: 1px solid rgb(var(--rl-gold-rgb) / 0.6);
+  border-radius: 10px;
+  background: rgb(var(--rl-gold-rgb) / 0.12);
+  color: var(--rl-text);
+}
+.bb-account {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--rl-gold);
+  background: rgb(var(--rl-gold-rgb) / 0.1);
+  color: var(--rl-text);
+  font-size: 0.92rem;
+}
+
+/* Step 1: details */
+.bb-details { display: grid; gap: 18px; }
+.bb-details label { display: grid; gap: 6px; }
+.bb-details small[role="alert"] { color: #ffb4a8; }
+.bb-fixed { margin: 0; color: var(--rl-muted); }
+.bb-party { display: grid; gap: 10px; }
+.bb-stepper {
+  display: grid;
+  grid-template-columns: 1fr 44px 48px 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--rl-line);
+  border-radius: 12px;
+  background: var(--rl-surface);
+}
+.bb-stepper button {
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--rl-line);
+  background: var(--rl-surface-raised);
+  color: var(--rl-text);
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+.bb-stepper button:disabled { opacity: 0.4; cursor: not-allowed; }
+.bb-stepper output { text-align: center; font-size: 1.2rem; font-weight: 700; }
+
+/* Step 2: sections */
+.bb-sections { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.bb-section {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  grid-template-areas: "code body" "code verdict";
+  gap: 4px 14px;
+  align-items: center;
+  padding: 14px 16px;
+  text-align: left;
+  border: 1px solid var(--rl-line);
+  border-radius: 14px;
+  background: var(--rl-surface);
+  color: var(--rl-text);
+  cursor: pointer;
+}
+.bb-section:hover:not(:disabled), .bb-section:focus-visible, .bb-section[aria-pressed="true"] {
+  border-color: var(--rl-gold);
+  background: var(--rl-surface-raised);
+}
+.bb-section:disabled { cursor: not-allowed; opacity: 0.62; }
+.bb-code {
+  grid-area: code;
+  display: grid;
+  place-items: center;
+  height: 56px;
+  border-radius: 12px;
+  background: rgb(var(--rl-gold-rgb) / 0.16);
+  color: var(--rl-gold-fill);
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.bb-body { grid-area: body; display: grid; gap: 2px; }
+.bb-body small, .bb-prices { color: var(--rl-muted); font-size: 0.88rem; }
+.bb-verdict { grid-area: verdict; display: inline-flex; gap: 6px; align-items: center; font-weight: 600; }
+.bb-ok .bb-verdict, .bb-seats-only .bb-verdict, .bb-tables-only .bb-verdict { color: #8fe0b0; }
+.bb-too-few .bb-verdict { color: #ffcf8a; }
+.bb-sold-out .bb-verdict, .bb-empty .bb-verdict { color: #ffb4a8; }
+.bb-decks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.bb-decks h3 { margin: 0 0 6px; font-size: 0.95rem; color: var(--rl-muted); }
+@media (max-width: 760px) { .bb-decks { grid-template-columns: minmax(0, 1fr); } }
+
+/* Step 3: seats */
+.bb-subhead { margin: 0; font-size: 1.35rem; }
+.bb-choices { display: grid; gap: 12px; }
+.bb-list summary { cursor: pointer; padding: 10px 0; color: var(--rl-gold-fill); }
+.bb-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.bb-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--rl-line);
+  border-radius: 10px;
+  background: var(--rl-surface);
+}
+.bb-list li button {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--rl-line);
+  background: var(--rl-surface-raised);
+  color: var(--rl-text);
+  cursor: pointer;
+}
+.bb-list li button[aria-pressed="true"] { border-color: var(--rl-gold); background: rgb(var(--rl-gold-rgb) / 0.25); }
+.bb-list li button:disabled { opacity: 0.4; cursor: not-allowed; }
+.bb-nav { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+/* The seating plan, also used on tickets */
+.bplan { margin: 0; display: grid; gap: 8px; }
+.bplan svg { width: 100%; height: auto; display: block; border-radius: 14px; background: var(--rl-surface); border: 1px solid var(--rl-line); }
+.bplan-hull { fill: #162536; stroke: #5c7088; stroke-width: 3; }
+.bplan-deck { fill: #1c2e42; stroke: #3d5068; stroke-width: 1.5; }
+.bplan-lane { fill: rgb(255 255 255 / 0.035); stroke: #2f4359; stroke-width: 1; stroke-dasharray: 3 5; }
+.bplan-window { fill: #2f8fa3; opacity: 0.55; }
+.bplan-stairs { fill: #22364b; stroke: #4a617a; stroke-width: 1.5; stroke-dasharray: 4 3; }
+.bplan-end, .bplan-side { font: 600 13px sans-serif; fill: var(--rl-muted); letter-spacing: 0.08em; }
+.bplan-side { fill: var(--rl-gold-fill); }
+.bplan-fixed { fill: #22364b; stroke: #4a617a; stroke-width: 1.5; }
+.bplan-fixed-text { font: 600 12px sans-serif; fill: var(--rl-muted); text-anchor: middle; }
+.bplan-table rect { fill: #e8edf3; stroke: #9db0c5; stroke-width: 1.5; }
+.bplan-label { font: 700 10px sans-serif; fill: #0d1a28; text-anchor: middle; pointer-events: none; }
+.bplan [data-state="sold"] rect, .bplan-seat[data-state="sold"] { fill: #3b4857; stroke: #566577; }
+.bplan-seat { fill: #8fd3b0; stroke: #2e6b4c; stroke-width: 1.5; }
+.bplan-seat[data-state="sold"] { fill: #3b4857; stroke: #566577; }
+.bplan [data-state="faded"] { opacity: 0.22; }
+.bplan-seat[data-state="selected"], .bplan [data-state="selected"] > .bplan-table rect {
+  fill: var(--rl-gold-fill);
+  stroke: #fff3d6;
+  stroke-width: 2.5;
+}
+.bplan [data-state="mine"] > .bplan-table rect, .bplan-seat[data-state="mine"] {
+  fill: #ffd479;
+  stroke: #fff;
+  stroke-width: 3;
+}
+.bplan-halo { fill: rgb(var(--rl-gold-rgb) / 0.18); stroke: var(--rl-gold-fill); stroke-width: 2; stroke-dasharray: 6 4; animation: bplan-pulse 2s ease-in-out infinite; }
+.bplan-you { font: 800 12px sans-serif; fill: var(--rl-gold-fill); text-anchor: middle; letter-spacing: 0.06em; }
+.bplan .is-click { cursor: pointer; }
+.bplan .is-click:hover rect, .bplan-seat.is-click:hover { stroke: var(--rl-gold-fill); stroke-width: 3; }
+.bplan .is-click:focus-visible { outline: none; }
+.bplan .is-click:focus-visible rect, .bplan-seat.is-click:focus-visible { stroke: #fff; stroke-width: 3.5; }
+@keyframes bplan-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .bplan-halo { animation: none; } }
+.bplan-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; color: var(--rl-muted); font-size: 0.85rem; }
+.bplan-legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 50%; vertical-align: -1px; }
+.bplan-legend [data-k="free"]::before { background: #8fd3b0; }
+.bplan-legend [data-k="sold"]::before { background: #3b4857; }
+.bplan-legend [data-k="selected"]::before { background: var(--rl-gold-fill); }
+.bplan-legend [data-k="mine"]::before { background: #ffd479; box-shadow: 0 0 0 2px #fff; }
+.bplan-legend small { margin-left: auto; }
+
+/* Ticket: the plan beside the details */
+.bpass-where { grid-column: 1 / -1; padding: 12px 18px 18px; }
+.bpass-where .bplan svg { border-radius: 10px; }
+
+.bpass-where .bplan svg { background: #fffdf8; border-color: #d8d0bf; }
+.bpass-where .bplan-hull { fill: #eef2f6; stroke: #8b9aab; }
+.bpass-where .bplan-deck { fill: #f6f8fa; stroke: #c3cdd8; }
+.bpass-where .bplan-lane { fill: rgb(0 0 0 / 0.03); stroke: #c3cdd8; }
+.bpass-where .bplan-stairs { fill: #dfe6ee; stroke: #aab7c6; }
+.bpass-where .bplan-fixed { fill: #dfe6ee; stroke: #aab7c6; }
+.bpass-where .bplan-fixed-text, .bpass-where .bplan-end { fill: #4a5a6b; }
+.bpass-where .bplan-side { fill: #7a5c1a; }
+.bpass-where .bplan-legend { color: #4a5a6b; }
+.bpass-where .bplan-you { fill: #8a4b00; }
+.bpass-where .bplan-halo { fill: rgb(255 170 0 / 0.2); stroke: #d98b00; }
+.bpass-where .bplan-seat { fill: #cfd6de; stroke: #9aa7b5; }
+.bpass-where .bplan [data-state="mine"] > .bplan-table rect { fill: #ffb23e; stroke: #101c2a; stroke-width: 3; }
+.bpass-where .bplan-seat[data-state="mine"] { fill: #ff9f1a; stroke: #101c2a; stroke-width: 3; }
+
+/* Clickable sections on the plan (admin planner and customer section step) */
+.bplan svg.has-zones .bplan-table, .bplan svg.has-zones .bplan-seat { pointer-events: none; }
+/* Admin: the picked section's tables can be grabbed on the main plan (the zone still drags the whole section) */
+.bplan svg.has-zones .bplan-table.is-edit { pointer-events: auto; }
+.bplan-zone rect, .bplan-zone polygon { stroke-linejoin: round; fill: rgb(var(--rl-gold-rgb) / 0.06); stroke: #5c7088; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.bplan-zone text { font: 800 13px sans-serif; fill: var(--rl-muted); letter-spacing: 0.06em; pointer-events: none; }
+.bplan-zone.is-off { opacity: 0.35; }
+.bplan-zone.is-click:hover rect, .bplan-zone.is-click:hover polygon { fill: rgb(var(--rl-gold-rgb) / 0.16); stroke: var(--rl-gold-fill); }
+.bplan-zone:focus, .bplan-zone.is-click:focus-visible { outline: none; }
+.bplan-zone.is-click:focus-visible rect, .bplan-zone.is-click:focus-visible polygon { stroke: #fff; stroke-width: 3; stroke-dasharray: none; }
+.bplan-zone.is-active rect, .bplan-zone.is-active polygon { fill: rgb(var(--rl-gold-rgb) / 0.26); stroke: var(--rl-gold-fill); stroke-width: 3; stroke-dasharray: none; }
+.bplan-zone.is-active text { fill: var(--rl-gold-fill); }
+.rx-buffet-decks { display: grid; gap: 12px; margin-block: 12px; }
+.rx-buffet-decks h4 { margin: 0 0 4px; }
+.bb-picked { display: grid; gap: 4px; margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--rl-gold-fill); background: rgb(var(--rl-gold-rgb) / 0.08); }
+.bb-picked button { justify-self: start; margin-top: 6px; }
+
+/* Section editor: tables can be dragged */
+.bplan svg.is-editing .bplan-seat { pointer-events: none; }
+.bplan .is-edit { cursor: grab; touch-action: none; }
+.bplan .is-edit:active { cursor: grabbing; }
+.bplan .is-edit:hover rect { stroke: var(--rl-gold-fill); stroke-width: 3; }
+.bplan .is-edit:focus-visible { outline: none; }
+.bplan .is-edit:focus-visible rect { stroke: #fff; stroke-width: 3.5; }
+.rx-section-editor { display: grid; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rl-line); }
+.rx-section-editor h4 { margin: 0; }
+.rx-section-editor .rx-section-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.rx-section-editor fieldset { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.bplan-zone.is-draggable { cursor: move; touch-action: none; }
+.rx-drag-blocked { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--rl-gold-fill); background: rgb(var(--rl-gold-rgb) / 0.1); }
+.rx-buffet-decks { position: relative; }
+.rx-section-pad { position: sticky; top: 84px; z-index: 5; justify-self: end; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 38px) 32px; gap: 4px; width: 150px; height: 178px; margin-bottom: -178px; box-sizing: border-box; padding: 6px; border-radius: 14px; background: rgb(7 12 20 / 0.82); border: 1px solid var(--rl-gold-fill); backdrop-filter: blur(4px); }
+.rx-section-pad button { padding: 0; font-size: 1rem; border-radius: 9px; cursor: pointer; }
+.rx-section-pad button:disabled { opacity: 0.3; cursor: not-allowed; }
+.rx-section-pad .rx-pad-up { grid-area: 1 / 2; }
+.rx-section-pad .rx-pad-left { grid-area: 2 / 1; }
+.rx-section-pad .rx-pad-right { grid-area: 2 / 3; }
+.rx-section-pad .rx-pad-down { grid-area: 3 / 2; }
+.rx-section-pad span { grid-area: 2 / 2; display: grid; place-items: center; font: 800 0.85rem sans-serif; color: var(--rl-gold-fill); }
+.rx-section-pad .rx-pad-size { font-size: 0.75rem; white-space: nowrap; padding: 0; min-width: 0; }
+.rx-section-pad .rx-pad-sizes { grid-area: 4 / 1 / 5 / 4; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }

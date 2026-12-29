@@ -78,7 +78,7 @@ func (s *Server) cruiseRoutes(api *gin.RouterGroup) {
 			c.AbortWithStatusJSON(401, gin.H{"error": "กรุณาเข้าสู่ระบบ"})
 			return
 		}
-		v, err := s.Service.CruiseReservationDetail(c.Request.Context(), c.Param("id"), user)
+		v, err := s.Service.CruiseReservationTicket(c.Request.Context(), c.Param("id"), user)
 		if err != nil {
 			fail(c, err)
 			return

@@ -1,3 +1,4 @@
+import { bookChairToReview } from "./helpers/buffet";
 import { expect, test } from "@playwright/test";
 // Fully mocked API: nothing is written to a database.
 test.use({
@@ -280,9 +281,7 @@ test("customers see a category an admin created when the sailing sells in it", a
     await route.fulfill({ json });
   });
   await page.goto("/booking");
-  await page
-    .getByRole("button", { name: "เก้าอี้ U01:1", exact: true })
-    .click();
+  await bookChairToReview(page, "U01:1");
   const tile = page.getByRole("button", { name: "ของหวานไทย", exact: true });
   await expect(tile).toBeVisible();
   // A category with nothing on this sailing stays out of the way.

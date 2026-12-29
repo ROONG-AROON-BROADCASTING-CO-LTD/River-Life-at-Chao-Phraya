@@ -54,9 +54,8 @@ const BookingPreview = lazy(() => import("./components/cruise/BookingPreview"));
 const UpcomingCruises = lazy(
   () => import("./components/cruise/UpcomingCruises"),
 );
-const LiveCruiseBooking = lazy(
-  () => import("./components/cruise/LiveCruiseBooking"),
-);
+// Cruise Buffet booking. Concert sailings are handed on to the older booking page inside it.
+const CruiseBooking = lazy(() => import("./components/cruise/BuffetBooking"));
 const pageFromLocation = (): Page => pageFromPath(window.location.pathname);
 const helpFromLocation = (): HelpTopic =>
   helpFromPath(window.location.pathname);
@@ -325,10 +324,11 @@ export default function App() {
               </p>
             }
           >
-            <LiveCruiseBooking
+            <CruiseBooking
               language={language}
               authenticated={isAuthenticated}
               accountName={isAuthenticated ? profile.name : ""}
+              accountEmail={isAuthenticated ? profile.email : ""}
               onLogin={openAuthDialog}
               onOrders={() => go("orders")}
               onContact={() => goHelp("contact")}

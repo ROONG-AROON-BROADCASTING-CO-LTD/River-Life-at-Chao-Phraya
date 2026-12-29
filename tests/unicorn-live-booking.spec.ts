@@ -1,11 +1,14 @@
 import { test, expect } from "@playwright/test";
+import { enterDetails, payButton, pickChair, pickSection, review } from "./helpers/buffet";
 
 test.use({
   baseURL: process.env.TEST_BASE_URL || "http://127.0.0.1:5178",
   reducedMotion: "reduce",
 });
 
-test("3D booking keeps server chair availability, price and reservation IDs", async ({
+// The booking wizard draws a 2D plan only. The 3D chair view is still covered on /booking-preview
+// (the two tests below and unicorn-booking-3d.spec.ts).
+test("booking keeps server chair availability, price and reservation IDs", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -69,49 +72,19 @@ test("3D booking keeps server chair availability, price and reservation IDs", as
   });
   await page.goto("/booking");
   const root = page.locator(".booking-preview");
-  await root.locator("#sale-sailing").selectOption("unicorn-3d-test");
-  await root.getByRole("button", { name: "เรือ 3D", exact: true }).click();
-  // Rendering intentionally pauses outside the viewport; bring the vessel into
-  // view as a guest would before checking the first completed WebGL frame.
-  await page
-    .getByTestId("unicorn-booking-3d")
-    .locator(".u3d-canvas")
-    .scrollIntoViewIfNeeded();
-  await expect(page.getByTestId("unicorn-booking-3d")).toHaveAttribute(
-    "data-state",
-    "ready",
-    { timeout: 30000 },
-  );
-  await page.setViewportSize({ width: 320, height: 720 });
-  const priceBox = await page.locator(".u3d-price strong").boundingBox();
-  const pickerBox = await page.locator(".u3d-picker").boundingBox();
-  expect(
-    priceBox &&
-      pickerBox &&
-      priceBox.x + priceBox.width <= pickerBox.x + pickerBox.width,
-  ).toBeTruthy();
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await enterDetails(page, { name: "QA Chair", adults: 1 });
+  await pickSection(page);
+  // Only the chairs the server lists as free can be picked.
   await expect(
-    root.getByRole("button", { name: "จองทั้งโต๊ะ", exact: true }),
+    page.getByRole("button", { name: "ที่นั่ง U01 · 1", exact: true }),
   ).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "เก้าอี้ 3D U01:1", exact: true }),
-  ).toBeDisabled();
-  await page
-    .getByRole("button", { name: "เก้าอี้ 3D U01:2", exact: true })
-    .click();
+  await pickChair(page, "U01:2");
+  // The price on screen is the server's chair price, and it is what is sent.
   await expect(root.locator(".bp-summary")).toContainText("โต๊ะ U01 ที่นั่ง 2");
   await expect(root.locator(".bp-summary")).toContainText("2,100");
-  await root.getByRole("button", { name: "ผังละเอียด", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "เก้าอี้ U01:2", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await expect(
-    page.getByRole("button", { name: "เก้าอี้ U01:1", exact: true }),
-  ).toBeDisabled();
-  await root.getByRole("button", { name: "ถัดไป", exact: true }).click();
-  await root.getByLabel("ชื่อผู้จอง *", { exact: true }).fill("QA 3D Chair");
-  await root.getByRole("button", { name: /^ชำระเงิน ฿/ }).click();
+  await review(page);
+  await expect(root.locator(".bp-summary")).toContainText("2,100");
+  await payButton(page).click();
   await expect.poll(() => submitted).toBeTruthy();
   expect(submitted).toMatchObject({
     table_ids: [],

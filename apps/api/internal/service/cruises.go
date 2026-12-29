@@ -45,6 +45,11 @@ type Vessel struct {
 	English     string `json:"english"`
 }
 type SailingTable struct {
+	// Section is the Cruise Buffet section (A1, A2, B1, B2, C1, C2, D1, D2) the table belongs
+	// to, or "" for a table that is not assigned to a section.
+	Section string `json:"section"`
+	// Side is "left" or "right" (facing the bow) for sections that have two sides, else "".
+	Side           string   `json:"side"`
 	SeatPrice      int      `json:"seat_price"`
 	MaxExtraSeats  int      `json:"max_extra_seats"`
 	AvailableSeats []string `json:"available_seats"`
@@ -93,27 +98,30 @@ type CruiseConcert struct {
 	Description string   `json:"description"`
 }
 type CruiseReservation struct {
-	SeatIDs       []string         `json:"seat_ids"`
-	ExtraSeats    map[string]int   `json:"extra_seats"`
-	CombineTables bool             `json:"combine_tables"`
-	ID            string           `json:"id"`
-	SailingID     string           `json:"sailing_id"`
-	Title         string           `json:"title"`
-	Vessel        string           `json:"vessel"`
-	Departure     *time.Time       `json:"departure_at"`
-	Pier          string           `json:"pier"`
-	TableIDs      []string         `json:"table_ids"`
-	Guests        int              `json:"guest_count"`
-	Total         int              `json:"total"`
-	Status        string           `json:"status"`
-	Expires       time.Time        `json:"expires_at"`
-	TableTotal    int              `json:"table_total"`
-	ExtrasTotal   int              `json:"extras_total"`
-	Notes         string           `json:"notes"`
-	Requests      []string         `json:"requests"`
-	CustomerName  string           `json:"customer_name"`
-	CustomerPhone string           `json:"customer_phone"`
-	Items         []CruiseLineItem `json:"items"`
+	SeatIDs       []string       `json:"seat_ids"`
+	ExtraSeats    map[string]int `json:"extra_seats"`
+	CombineTables bool           `json:"combine_tables"`
+	ID            string         `json:"id"`
+	SailingID     string         `json:"sailing_id"`
+	Title         string         `json:"title"`
+	Vessel        string         `json:"vessel"`
+	Departure     *time.Time     `json:"departure_at"`
+	Pier          string         `json:"pier"`
+	TableIDs      []string       `json:"table_ids"`
+	Guests        int            `json:"guest_count"`
+	Total         int            `json:"total"`
+	Status        string         `json:"status"`
+	Expires       time.Time      `json:"expires_at"`
+	TableTotal    int            `json:"table_total"`
+	ExtrasTotal   int            `json:"extras_total"`
+	Notes         string         `json:"notes"`
+	Requests      []string       `json:"requests"`
+	CustomerName  string         `json:"customer_name"`
+	CustomerPhone string         `json:"customer_phone"`
+	// Adults and Children add up to Guests; every guest takes a seat.
+	Adults   int              `json:"adults"`
+	Children int              `json:"children"`
+	Items    []CruiseLineItem `json:"items"`
 	// Dynamic is set for bookings placed by section; empty for fixed-table bookings.
 	Dynamic *DynamicPlacement `json:"dynamic,omitempty"`
 }
@@ -179,13 +187,13 @@ func (s *Service) Sailings(ctx context.Context, vessel string, admin bool) ([]Sa
 		} else {
 			out[i].Sections = sections
 		}
-		r, e := s.DB.Query(ctx, `SELECT t.id,t.deck,t.seats,t.price,NOT EXISTS(SELECT 1 FROM cruise_reservations r WHERE r.sailing_id=t.sailing_id AND t.id=ANY(r.table_ids) AND (r.status='confirmed' OR (r.status='held' AND r.expires_at>now()))),t.x,t.y,t.seat_price,t.max_extra_seats FROM sailing_tables t WHERE t.sailing_id=$1 ORDER BY t.deck,t.id`, out[i].ID)
+		r, e := s.DB.Query(ctx, `SELECT t.id,t.deck,t.seats,t.price,NOT EXISTS(SELECT 1 FROM cruise_reservations r WHERE r.sailing_id=t.sailing_id AND t.id=ANY(r.table_ids) AND (r.status='confirmed' OR (r.status='held' AND r.expires_at>now()))),t.x,t.y,t.seat_price,t.max_extra_seats,t.section,t.side FROM sailing_tables t WHERE t.sailing_id=$1 ORDER BY t.deck,t.id`, out[i].ID)
 		if e != nil {
 			return nil, e
 		}
 		for r.Next() {
 			var t SailingTable
-			if e = r.Scan(&t.ID, &t.Deck, &t.Seats, &t.Price, &t.Available, &t.X, &t.Y, &t.SeatPrice, &t.MaxExtraSeats); e != nil {
+			if e = r.Scan(&t.ID, &t.Deck, &t.Seats, &t.Price, &t.Available, &t.X, &t.Y, &t.SeatPrice, &t.MaxExtraSeats, &t.Section, &t.Side); e != nil {
 				r.Close()
 				return nil, e
 			}
@@ -276,6 +284,51 @@ func validConcert(c CruiseConcert) bool {
 }
 
 // Drafts may be incomplete. Publication requires a future sailing and a priced seating plan.
+// buffetSections are the eight Cruise Buffet deck sections and the side of the boat each one is
+// on, as seen facing the bow. A is the bow, B the upper deck without a backrest, C the upper
+// deck with one, D the lower deck. In B, C and D number 1 is the left side and number 2 the
+// right. The bow is not split by side: A1 is the outer tables (the rim of the bow) and A2 the
+// inner tables (the middle), and a table in A has no side (""). The web app keeps the same list
+// (buffetSections.ts).
+var buffetSections = map[string]string{
+	"A1": "", "A2": "", "B1": "left", "B2": "right",
+	"C1": "left", "C2": "right", "D1": "left", "D2": "right",
+}
+
+// minTableX is the left edge of the plan area a table may sit in: the bow sections (A1, A2) reach
+// further towards the nose than the rest.
+func minTableX(section string) int {
+	if section == "A1" || section == "A2" {
+		return 140
+	}
+	return 200
+}
+
+// validBuffetSection accepts "" (no section) or one of the eight Cruise Buffet sections.
+func validBuffetSection(id string) bool {
+	_, ok := buffetSections[id]
+	return id == "" || ok
+}
+
+// validBuffetSide accepts a table with no side, or with the side its section is on. A table that
+// belongs to no section has no side.
+func validBuffetSide(section, side string) bool {
+	if section == "" {
+		return side == ""
+	}
+	return side == "" || side == buffetSections[section]
+}
+
+// validTableSeats accepts only a table of 2 seats or of 4 seats, in a Cruise Buffet section or
+// not: those are the only table sizes the business sells.
+func validTableSeats(seats int) bool {
+	return seats == 2 || seats == 4
+}
+
+// buffetSide is the side a table is stored with: its section's side, "" outside a section. The
+// side is never taken from the client, so a table cannot be stored on the wrong side.
+func buffetSide(section string) string { return buffetSections[section] }
+
 func validateSailing(v Sailing, now time.Time) bool {
 	if strings.TrimSpace(v.Title) == "" || len(v.Title) > 240 || len(v.Pier) > 240 || len(v.Tables) > 150 || (v.Status != "draft" && v.Status != "published" && v.Status != "closed") {
 		return false
@@ -292,10 +345,10 @@ func validateSailing(v Sailing, now time.Time) bool {
 	}
 	seen := map[string]bool{}
 	for _, t := range v.Tables {
-		if strings.TrimSpace(t.ID) == "" || len(t.ID) > 20 || strings.Contains(t.ID, ":") || t.SeatPrice < 0 || t.SeatPrice > 100000000 || t.MaxExtraSeats < 0 || t.MaxExtraSeats > 10 || (t.MaxExtraSeats > 0 && t.SeatPrice <= 0) || seen[t.ID] || (t.Deck != "upper" && t.Deck != "lower") || t.Seats < 1 || t.Seats > 20 || t.Price < 1 || t.Price > 100000000 || t.X < 0 || t.X > 1000 || t.Y < 0 || t.Y > 580 {
+		if !validBuffetSection(t.Section) || !validBuffetSide(t.Section, t.Side) || !validTableSeats(t.Seats) || strings.TrimSpace(t.ID) == "" || len(t.ID) > 20 || strings.Contains(t.ID, ":") || t.SeatPrice < 0 || t.SeatPrice > 100000000 || t.MaxExtraSeats < 0 || t.MaxExtraSeats > 10 || (t.MaxExtraSeats > 0 && t.SeatPrice <= 0) || seen[t.ID] || (t.Deck != "upper" && t.Deck != "lower") || t.Seats < 1 || t.Seats > 20 || t.Price < 1 || t.Price > 100000000 || t.X < 0 || t.X > 1000 || t.Y < 0 || t.Y > 580 {
 			return false
 		}
-		if v.Status == "published" && (t.X < 200 || t.X > 800 || t.Y < 110 || t.Y > 470) {
+		if v.Status == "published" && (t.X < minTableX(t.Section) || t.X > 800 || t.Y < 110 || t.Y > 470) {
 			return false
 		}
 		seen[t.ID] = true
@@ -398,7 +451,7 @@ func (s *Service) SaveSailing(ctx context.Context, v Sailing, actor string) (Sai
 		}
 	}
 	for _, t := range v.Tables {
-		if _, err = tx.Exec(ctx, `INSERT INTO sailing_tables(sailing_id,id,deck,seats,price,x,y,seat_price,max_extra_seats) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, v.ID, t.ID, t.Deck, t.Seats, t.Price, t.X, t.Y, t.SeatPrice, t.MaxExtraSeats); err != nil {
+		if _, err = tx.Exec(ctx, `INSERT INTO sailing_tables(sailing_id,id,deck,seats,price,x,y,seat_price,max_extra_seats,section,side) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, v.ID, t.ID, t.Deck, t.Seats, t.Price, t.X, t.Y, t.SeatPrice, t.MaxExtraSeats, t.Section, buffetSide(t.Section)); err != nil {
 			return v, err
 		}
 	}
@@ -425,6 +478,10 @@ type ReserveCruiseInput struct {
 	Requests      []string               `json:"requests" binding:"max=6,dive,max=40"`
 	CustomerName  string                 `json:"customer_name" binding:"max=200"`
 	CustomerPhone string                 `json:"customer_phone" binding:"max=50"`
+	// Adults and Children say who is travelling and must add up to Guests, with at least one
+	// adult. Both left at 0 (older clients) means every guest is an adult.
+	Adults   int `json:"adults" binding:"min=0,max=200"`
+	Children int `json:"children" binding:"min=0,max=200"`
 }
 type CruiseExtraSelection struct {
 	ID       string `json:"id" binding:"required,max=40"`
@@ -486,6 +543,12 @@ func (s *Service) reserveCruise(ctx context.Context, in ReserveCruiseInput, user
 		return out, ErrConflict
 	}
 	if len(key) < 16 || len(key) > 100 || (len(in.Tables) < 1 && !dynamicMode) || len(in.Tables) > 30 || in.Guests < 1 || in.Guests > 200 {
+		return out, ErrConflict
+	}
+	if in.Adults == 0 && in.Children == 0 {
+		in.Adults = in.Guests
+	}
+	if in.Adults < 1 || in.Children < 0 || in.Adults+in.Children != in.Guests {
 		return out, ErrConflict
 	}
 	sort.Strings(in.Tables)
@@ -674,7 +737,7 @@ func (s *Service) reserveCruise(ctx context.Context, in ReserveCruiseInput, user
 	if in.Requests == nil {
 		in.Requests = []string{}
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO cruise_reservations(id,user_id,sailing_id,request_key,request_hash,table_ids,guest_count,total,expires_at,table_total,extras_total,notes,requests,customer_name,customer_phone,terms,seat_ids,extra_seats,combine_tables,dynamic) VALUES($1,$2,$3,$4,$5,$6,$7,$8,LEAST(now()+interval '15 minutes',$9),$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`, id, user, in.SailingID, key, fingerprint, in.Tables, in.Guests, total, dep, tableTotal, total-tableTotal, in.Notes, in.Requests, in.CustomerName, in.CustomerPhone, terms, in.SeatIDs, extraSeatJSON, in.CombineTables, placementJSON)
+	_, err = tx.Exec(ctx, `INSERT INTO cruise_reservations(id,user_id,sailing_id,request_key,request_hash,table_ids,guest_count,total,expires_at,table_total,extras_total,notes,requests,customer_name,customer_phone,terms,seat_ids,extra_seats,combine_tables,dynamic,adults,children) VALUES($1,$2,$3,$4,$5,$6,$7,$8,LEAST(now()+interval '15 minutes',$9),$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)`, id, user, in.SailingID, key, fingerprint, in.Tables, in.Guests, total, dep, tableTotal, total-tableTotal, in.Notes, in.Requests, in.CustomerName, in.CustomerPhone, terms, in.SeatIDs, extraSeatJSON, in.CombineTables, placementJSON, in.Adults, in.Children)
 	if err != nil {
 		return out, err
 	}
@@ -694,11 +757,11 @@ func (s *Service) reserveCruise(ctx context.Context, in ReserveCruiseInput, user
 	return s.CruiseReservation(ctx, id, user)
 }
 
-const reservationColumns = `r.id,r.sailing_id,s.title,v.name,s.departure_at,s.pier,r.table_ids,r.guest_count,r.total,CASE WHEN r.status='held' AND r.expires_at<=now() THEN 'expired' ELSE r.status END,r.expires_at,r.table_total,r.extras_total,r.notes,r.requests,r.customer_name,r.customer_phone,COALESCE((SELECT jsonb_agg(jsonb_build_object('id',i.extra_id,'name',i.name,'category',i.category,'quantity',i.quantity,'unit_price',i.unit_price) ORDER BY i.extra_id) FROM cruise_reservation_items i WHERE i.reservation_id=r.id),'[]'::jsonb),r.seat_ids,r.extra_seats,r.combine_tables,r.dynamic`
+const reservationColumns = `r.id,r.sailing_id,s.title,v.name,s.departure_at,s.pier,r.table_ids,r.guest_count,r.total,CASE WHEN r.status='held' AND r.expires_at<=now() THEN 'expired' ELSE r.status END,r.expires_at,r.table_total,r.extras_total,r.notes,r.requests,r.customer_name,r.customer_phone,COALESCE((SELECT jsonb_agg(jsonb_build_object('id',i.extra_id,'name',i.name,'category',i.category,'quantity',i.quantity,'unit_price',i.unit_price) ORDER BY i.extra_id) FROM cruise_reservation_items i WHERE i.reservation_id=r.id),'[]'::jsonb),r.seat_ids,r.extra_seats,r.combine_tables,r.dynamic,r.adults,r.children`
 
 func scanReservation(row pgx.Row, extra ...any) (r CruiseReservation, err error) {
 	var items, extraSeats, placement []byte
-	fields := []any{&r.ID, &r.SailingID, &r.Title, &r.Vessel, &r.Departure, &r.Pier, &r.TableIDs, &r.Guests, &r.Total, &r.Status, &r.Expires, &r.TableTotal, &r.ExtrasTotal, &r.Notes, &r.Requests, &r.CustomerName, &r.CustomerPhone, &items, &r.SeatIDs, &extraSeats, &r.CombineTables, &placement}
+	fields := []any{&r.ID, &r.SailingID, &r.Title, &r.Vessel, &r.Departure, &r.Pier, &r.TableIDs, &r.Guests, &r.Total, &r.Status, &r.Expires, &r.TableTotal, &r.ExtrasTotal, &r.Notes, &r.Requests, &r.CustomerName, &r.CustomerPhone, &items, &r.SeatIDs, &extraSeats, &r.CombineTables, &placement, &r.Adults, &r.Children}
 	err = row.Scan(append(fields, extra...)...)
 	if err == nil {
 		err = json.Unmarshal(items, &r.Items)

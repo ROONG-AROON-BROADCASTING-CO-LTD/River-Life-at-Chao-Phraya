@@ -33,6 +33,20 @@ type CruiseReservationDetail struct {
 	Tickets     []CruiseTicket       `json:"tickets"`
 	Emails      []CruiseEmailStatus  `json:"emails"`
 	Payment     *CruisePaymentReview `json:"payment,omitempty"`
+	// Plan is every table on the sailing's seating plan, so a ticket can mark where the
+	// guest sits. Empty for sailings sold by section.
+	Plan []PlanTable `json:"plan,omitempty"`
+}
+
+// PlanTable is one table on a sailing's seating plan (the same data the public sailing list shows).
+type PlanTable struct {
+	ID      string `json:"id"`
+	Section string `json:"section"`
+	Side    string `json:"side"`
+	Deck    string `json:"deck"`
+	Seats   int    `json:"seats"`
+	X       int    `json:"x"`
+	Y       int    `json:"y"`
 }
 type CruisePaymentReview struct {
 	ChargeID     string     `json:"charge_id"`
@@ -43,6 +57,30 @@ type CruisePaymentReview struct {
 type CruiseMailPayload struct {
 	Booking Booking        `json:"booking"`
 	Program BookingProgram `json:"program"`
+}
+
+// CruiseReservationTicket is the detail a customer sees on their own ticket: the reservation
+// plus the sailing's seating plan, so the seat can be shown on it. The plan is kept out of
+// CruiseReservationDetail itself so the staff list and the payment and cancel results stay small
+// and identical to each other.
+func (s *Service) CruiseReservationTicket(ctx context.Context, id, user string) (CruiseReservationDetail, error) {
+	out, err := s.CruiseReservationDetail(ctx, id, user)
+	if err != nil {
+		return out, err
+	}
+	rows, err := s.DB.Query(ctx, `SELECT id,section,side,deck,seats,x,y FROM sailing_tables WHERE sailing_id=$1 ORDER BY deck,id`, out.SailingID)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var t PlanTable
+		if err = rows.Scan(&t.ID, &t.Section, &t.Side, &t.Deck, &t.Seats, &t.X, &t.Y); err != nil {
+			return out, err
+		}
+		out.Plan = append(out.Plan, t)
+	}
+	return out, rows.Err()
 }
 
 func (s *Service) CruiseReservationDetail(ctx context.Context, id, user string) (CruiseReservationDetail, error) {

@@ -323,3 +323,13 @@ CREATE TABLE IF NOT EXISTS sailing_sections (
 -- Where a dynamic booking was placed: section, table number and seats used from the budget.
 ALTER TABLE cruise_reservations ADD COLUMN IF NOT EXISTS dynamic jsonb;
 CREATE INDEX IF NOT EXISTS cruise_reservations_dynamic ON cruise_reservations(sailing_id) WHERE dynamic IS NOT NULL;
+
+-- Cruise Buffet: which of the eight deck sections (A1 A2 B1 B2 C1 C2 D1 D2) a fixed table
+-- belongs to, and which side of the boat (left/right facing the bow) it is on; '' = none.
+ALTER TABLE sailing_tables ADD COLUMN IF NOT EXISTS section text NOT NULL DEFAULT '' CHECK(section ~ '^([ABCD][12])?$');
+ALTER TABLE sailing_tables ADD COLUMN IF NOT EXISTS side text NOT NULL DEFAULT '' CHECK(side IN ('','left','right'));
+
+-- Who is travelling: adults and children together equal guest_count. Every guest takes a
+-- seat. Older rows and clients that do not send the split keep 0/0, read as all adults.
+ALTER TABLE cruise_reservations ADD COLUMN IF NOT EXISTS adults integer NOT NULL DEFAULT 0 CHECK(adults >= 0);
+ALTER TABLE cruise_reservations ADD COLUMN IF NOT EXISTS children integer NOT NULL DEFAULT 0 CHECK(children >= 0);

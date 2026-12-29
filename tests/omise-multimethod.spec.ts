@@ -1,3 +1,4 @@
+import { bookChairToReview } from "./helpers/buffet";
 import { test, expect, type Page } from "@playwright/test";
 test.use({
   baseURL: process.env.TEST_BASE_URL || "http://localhost:3000",
@@ -158,13 +159,7 @@ async function setup(
         return detailReads;
       },
     };
-  await page
-    .getByRole("button", { name: "เก้าอี้ U01:1", exact: true })
-    .click();
-  await page
-    .locator(".bp-summary")
-    .getByRole("button", { name: "ถัดไป", exact: true })
-    .click();
+  await bookChairToReview(page, "U01:1");
   await expect(page.locator("#payment-method")).toHaveCount(0);
   return {
     get charges() {

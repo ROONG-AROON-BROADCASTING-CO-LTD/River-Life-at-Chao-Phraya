@@ -24,7 +24,7 @@ func TestOmiseSandboxMobileBanking(t *testing.T) {
 	}
 	departure := time.Now().Add(48 * time.Hour)
 	boarding := departure.Add(-time.Hour)
-	sailing, err := s.SaveSailing(ctx, Sailing{VesselID: "unicorn", Title: "Sandbox methods QA", Status: "published", Verified: true, Departure: &departure, Boarding: &boarding, Pier: "QA", Tables: []SailingTable{{ID: "QA1", Deck: "upper", Seats: 1, Price: 2000, X: 280, Y: 150}}}, "staff")
+	sailing, err := s.SaveSailing(ctx, Sailing{VesselID: "unicorn", Title: "Sandbox methods QA", Status: "published", Verified: true, Departure: &departure, Boarding: &boarding, Pier: "QA", Tables: []SailingTable{{ID: "QA1", Deck: "upper", Seats: 2, Price: 2000, X: 280, Y: 150}}}, "staff")
 	if err != nil {
 		t.Fatal(err)
 	}

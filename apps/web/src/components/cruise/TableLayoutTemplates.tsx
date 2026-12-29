@@ -15,10 +15,13 @@ export default function TableLayoutTemplates({
   tables,
   en,
   onLoad,
+  standalone = false,
 }: {
   tables: SailingTable[];
   en: boolean;
   onLoad: (tables: SailingTable[]) => void;
+  /** On the Section layouts page: open by default, and loading a template fills the name. */
+  standalone?: boolean;
 }) {
   const t = (th: string, english: string) => (en ? english : th);
   const [list, setList] = useState<Template[]>([]);
@@ -56,6 +59,8 @@ export default function TableLayoutTemplates({
   const layout = () =>
     tables.map((table) => ({
       id: table.id,
+      section: table.section ?? "",
+      side: table.side ?? "",
       deck: table.deck,
       seats: table.seats,
       price: table.price,
@@ -96,6 +101,7 @@ export default function TableLayoutTemplates({
     if (!current) return;
     if (
       tables.length > 0 &&
+      !standalone &&
       !window.confirm(
         t(
           `โหลด "${current.name}" จะแทนที่โต๊ะ ${tables.length} โต๊ะในรอบนี้ (ยังไม่บันทึกจนกว่าจะกดบันทึกรอบเรือ)`,
@@ -104,6 +110,7 @@ export default function TableLayoutTemplates({
       )
     )
       return;
+    if (standalone) setName(current.name);
     onLoad(
       current.tables.map((table) => ({
         ...table,
@@ -147,7 +154,7 @@ export default function TableLayoutTemplates({
   };
 
   return (
-    <details className="rx-layout-templates">
+    <details className="rx-layout-templates" open={standalone || undefined}>
       <summary>
         {t("เทมเพลตผังโต๊ะ", "Layout templates")} ({list.length})
       </summary>
@@ -170,7 +177,7 @@ export default function TableLayoutTemplates({
           </select>
         </label>
         <button type="button" disabled={!current || busy} onClick={load}>
-          {t("โหลดเข้ารอบนี้", "Load into this sailing")}
+          {standalone ? t("โหลดมาแก้ไข", "Load to edit") : t("โหลดเข้ารอบนี้", "Load into this sailing")}
         </button>
         <button type="button" disabled={!current || busy} onClick={remove}>
           {t("ลบ", "Delete")}

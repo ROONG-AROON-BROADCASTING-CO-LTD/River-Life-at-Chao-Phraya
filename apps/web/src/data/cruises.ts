@@ -21,6 +21,10 @@ export type Vessel = {
   english: string;
 };
 export type SailingTable = {
+  /** Cruise Buffet section A1, A2, B1, B2, C1, C2, D1 or D2; empty or missing when not assigned. */
+  section?: string;
+  /** Left or right side of the boat (facing the bow) for sections that have sides. */
+  side?: "left" | "right" | "";
   seat_price?: number;
   max_extra_seats?: number;
   available_seats?: string[];
@@ -126,6 +130,9 @@ export type CruiseReservation = {
   requests?: string[];
   customer_name?: string;
   customer_phone?: string;
+  /** Who is travelling; they add up to guest_count and every guest takes a seat. */
+  adults?: number;
+  children?: number;
   items?: {
     id: string;
     name: string;
@@ -144,6 +151,16 @@ export type CruiseReservationDetail = CruiseReservation & {
   email: string;
   boarding_at: string | null;
   demo_payment: boolean;
+  /** Every table on the sailing's plan, so a ticket can mark where the guest sits. */
+  plan?: {
+    id: string;
+    section: string;
+    side: "left" | "right" | "";
+    deck: "upper" | "lower";
+    seats: number;
+    x: number;
+    y: number;
+  }[];
   tickets: {
     id: string;
     number: string;

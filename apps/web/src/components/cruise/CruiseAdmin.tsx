@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
-import { api } from "../../data/api";
+import { useEffect, useRef, useState } from "react";
+import { ApiError, api } from "../../data/api";
 import { sailingDate, type Sailing, type Vessel } from "../../data/cruises";
 import type { Language } from "../../data/i18n";
 import AdminSeatingEditor from "./AdminSeatingEditor";
+import { TABLE_SIZES, isTableSize } from "../../data/buffetSections";
+import { sailingProblems } from "../../data/sailingChecks";
 import DynamicSectionsEditor from "./DynamicSectionsEditor";
 import MenuLibrary, { ImagePicker, type LibraryItem } from "./MenuLibrary";
 import MenuCategoryManager from "./MenuCategoryManager";
@@ -64,6 +66,8 @@ export default function CruiseAdmin({ language }: { language: Language }) {
     [items, setItems] = useState<Sailing[]>([]),
     [draft, setDraft] = useState<Sailing>(fresh),
     [error, setError] = useState(""),
+    [saveError, setSaveError] = useState(""),
+    [showProblems, setShowProblems] = useState(false),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
     [selectedTable, setSelectedTable] = useState<number | null>(null),
@@ -156,11 +160,22 @@ export default function CruiseAdmin({ language }: { language: Language }) {
       ),
     );
   }, [en]);
+  const problems = sailingProblems(draft, en);
+  const showList = showProblems && problems.length > 0;
+  const problemBox = useRef<HTMLDivElement>(null);
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
     setError("");
+    setSaveError("");
     setMessage("");
+    // Say what is missing, next to the Save button, instead of waiting for the server's refusal.
+    if (problems.length > 0) {
+      setShowProblems(true);
+      requestAnimationFrame(() => problemBox.current?.scrollIntoView({ block: "center", behavior: "smooth" }));
+      return;
+    }
+    setShowProblems(false);
+    setBusy(true);
     try {
       const saved = await api<Sailing>("/dashboard/admin/cruises/sailings", {
         method: "POST",
@@ -171,7 +186,18 @@ export default function CruiseAdmin({ language }: { language: Language }) {
       await load();
       setMessage(en ? "Saved to database." : "บันทึกลงฐานข้อมูลแล้ว");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Save failed");
+      setSaveError(
+        e instanceof ApiError && e.status === 409
+          ? en
+            ? "Someone changed this sailing since you opened it, or it already has reservations (a sailing with reservations cannot be edited). Reload the page and check before trying again."
+            : "รอบนี้ถูกแก้ไขโดยคนอื่นหลังจากคุณเปิดหน้านี้ หรือมีผู้จองแล้ว (รอบที่มีรายการจองแก้ไขไม่ได้) กรุณารีโหลดหน้าและตรวจสอบก่อนบันทึกอีกครั้ง"
+          : e instanceof Error
+            ? e.message
+            : en
+              ? "Save failed"
+              : "บันทึกไม่สำเร็จ",
+      );
+      requestAnimationFrame(() => problemBox.current?.scrollIntoView({ block: "center", behavior: "smooth" }));
     } finally {
       setBusy(false);
     }
@@ -197,7 +223,7 @@ export default function CruiseAdmin({ language }: { language: Language }) {
       setError(e instanceof Error ? e.message : "Unable to save to library");
     }
   }
-  // Tables come in any size from 1 to 20 seats; these are the usual ones.
+  // Tables are 2-seat or 4-seat only.
   const addTable = (seats: number) =>
     setDraft((previous) => ({
       ...previous,
@@ -261,7 +287,7 @@ export default function CruiseAdmin({ language }: { language: Language }) {
             </button>
           ))}
         </div>
-        <form onSubmit={save}>
+        <form onSubmit={save} noValidate>
           <nav
             className="rx-steps"
             aria-label={en ? "Sailing steps" : "ขั้นตอน"}
@@ -477,6 +503,17 @@ export default function CruiseAdmin({ language }: { language: Language }) {
                 ? "Do not enter estimated tables as confirmed inventory."
                 : "กรอกเฉพาะโต๊ะที่ยืนยันแล้ว ไม่ใช้จำนวนโต๊ะประมาณการเปิดรับจอง"}
             </p>
+            <p>
+              {en
+                ? "Sections (A1–D2) are set up once on the "
+                : "โซน (A1–D2) จัดครั้งเดียวที่หน้า "}
+              <a href="#layouts" target="_blank" rel="noopener">
+                {en ? "Section layouts page" : "ผังโซนเรือ"}
+              </a>
+              {en
+                ? " and saved as a template. Load it below under \"Layout templates\", then adjust single tables here if this sailing differs."
+                : " แล้วบันทึกเป็นเทมเพลต โหลดมาใช้ที่ \"เทมเพลตผังโต๊ะ\" ด้านล่าง และแก้เฉพาะโต๊ะของรอบนี้ได้ที่นี่"}
+            </p>
             <AdminSeatingEditor
               onReplaceTables={(tables) => {
                 setSelectedTable(null);
@@ -580,12 +617,9 @@ export default function CruiseAdmin({ language }: { language: Language }) {
                 </label>
                 <label>
                   {en ? "Seats" : "ที่นั่ง"}
-                  <input
+                  <select
                     aria-label={`Table ${i + 1} seats`}
-                    type="number"
                     required
-                    min={1}
-                    max={20}
                     value={t.seats}
                     onChange={(e) =>
                       setDraft({
@@ -595,7 +629,18 @@ export default function CruiseAdmin({ language }: { language: Language }) {
                         ),
                       })
                     }
-                  />
+                  >
+                    {!isTableSize(t.seats) && (
+                      <option value={t.seats} disabled>
+                        {t.seats} {en ? "(not sold: choose 2 or 4)" : "(ขายไม่ได้ เลือก 2 หรือ 4)"}
+                      </option>
+                    )}
+                    {TABLE_SIZES.map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
                 </label>
                 <label>
                   {en
@@ -729,16 +774,13 @@ export default function CruiseAdmin({ language }: { language: Language }) {
               >
                 {en ? "Add table" : "เพิ่มโต๊ะ"}
               </button>
-              {[2, 6, 8, 10].map((size) => (
-                <button
-                  key={size}
-                  type="button"
-                  disabled={draft.tables.length >= 150}
-                  onClick={() => addTable(size)}
-                >
-                  {en ? `Add ${size}-seat table` : `เพิ่มโต๊ะ ${size} ที่นั่ง`}
-                </button>
-              ))}
+              <button
+                type="button"
+                disabled={draft.tables.length >= 150}
+                onClick={() => addTable(2)}
+              >
+                {en ? "Add 2-seat table" : "เพิ่มโต๊ะ 2 ที่นั่ง"}
+              </button>
             </div>
             </>)}
           </section>
@@ -969,6 +1011,28 @@ export default function CruiseAdmin({ language }: { language: Language }) {
                 : "รอบที่มีรายการสำรองแล้วจะแก้ข้อมูลไม่ได้ ช่องทาง Omise ปัจจุบันใช้ Sandbox เท่านั้น"}
             </p>
           </section>
+          {(showList || saveError) && (
+            <div ref={problemBox} role="alert" className="rx-save-problems">
+              <strong>
+                {showList
+                  ? en
+                    ? `Fix ${problems.length} thing(s) before saving:`
+                    : `แก้ ${problems.length} รายการก่อนบันทึก:`
+                  : en
+                    ? "The sailing could not be saved:"
+                    : "บันทึกรอบเรือไม่สำเร็จ:"}
+              </strong>
+              {showList ? (
+                <ul>
+                  {problems.map((problem) => (
+                    <li key={problem}>{problem}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p>{saveError}</p>
+              )}
+            </div>
+          )}
           <div className="rx-savebar">
             <span role="status" className={dirty ? "is-dirty" : ""}>
               {dirty

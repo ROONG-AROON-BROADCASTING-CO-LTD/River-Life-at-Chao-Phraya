@@ -14,7 +14,7 @@ func TestTableTemplates(t *testing.T) {
 	}
 	tables := []SailingTable{
 		{ID: "U01", Deck: "upper", Seats: 4, Price: 400000, SeatPrice: 100000, MaxExtraSeats: 2, X: 300, Y: 150, Available: true, AvailableSeats: []string{"x"}},
-		{ID: "L01", Deck: "lower", Seats: 6, Price: 600000, X: 700, Y: 450},
+		{ID: "L01", Deck: "lower", Seats: 4, Price: 600000, X: 700, Y: 450},
 	}
 	saved, err := s.SaveTableTemplate(ctx, TableLayoutTemplate{Name: "  Gala night ", Tables: tables}, "staff")
 	if err != nil || saved.ID == "" || saved.Name != "Gala night" {

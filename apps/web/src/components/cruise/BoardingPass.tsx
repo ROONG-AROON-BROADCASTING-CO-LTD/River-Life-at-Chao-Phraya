@@ -7,6 +7,8 @@ import {
 } from "../../data/cruises";
 import type { Language } from "../../data/i18n";
 import { seatLabel } from "./seatLabel";
+import BuffetPlan from "./BuffetPlan";
+import { sectionById } from "../../data/buffetSections";
 
 type Ticket = CruiseReservationDetail["tickets"][number];
 
@@ -77,6 +79,16 @@ export default function BoardingPass({
     Boolean(detail.payment?.charge_id.startsWith("chrg_test_"));
   const used = Boolean(ticket.checked_in_at);
   const seat = seatLabel(ticket.table_id, en);
+  // Where this guest sits on the sailing's plan: their table, and their chair if they hold one.
+  const tableId = ticket.table_id.split(":")[0];
+  const placed = detail.plan?.find((table) => table.id === tableId);
+  const section = placed?.section ? sectionById(placed.section) : undefined;
+  const sideText =
+    placed?.side === "left"
+      ? t("ด้านซ้าย", "Left side")
+      : placed?.side === "right"
+        ? t("ด้านขวา", "Right side")
+        : "";
   return (
     <article
       className={`bpass${used ? " is-used" : ""}`}
@@ -123,10 +135,33 @@ export default function BoardingPass({
             </dt>
             <dd>{seat}</dd>
           </div>
+          {placed?.section && (
+            <div className="wide">
+              <dt>{t("โซน", "Section")}</dt>
+              <dd>
+                {placed.section}
+                {/* A section's name already says which side it is on. */}
+                {section
+                  ? ` · ${en ? section.name_en : section.name_th}`
+                  : sideText
+                    ? ` · ${sideText}`
+                    : ""}
+              </dd>
+            </div>
+          )}
           <div>
             <dt>{t("ผู้จอง", "Guest")}</dt>
             <dd>{detail.customer_name || "—"}</dd>
           </div>
+          {!!detail.adults && (
+            <div>
+              <dt>{t("ผู้เดินทาง", "Party")}</dt>
+              <dd>
+                {detail.adults} {t("ผู้ใหญ่", "adult(s)")}
+                {detail.children ? ` · ${detail.children} ${t("เด็ก", "child(ren)")}` : ""}
+              </dd>
+            </div>
+          )}
           <div>
             <dt>{t("รหัสการจอง", "Booking")}</dt>
             <dd>{detail.id.slice(-8).toUpperCase()}</dd>
@@ -152,6 +187,19 @@ export default function BoardingPass({
               )}
         </span>
       </div>
+      {placed && (
+        <div className="bpass-where">
+          <BuffetPlan
+            tables={detail.plan ?? []}
+            deck={placed.deck}
+            language={language}
+            focusSection={placed.section}
+            mine={[tableId]}
+            mineSeats={ticket.table_id.includes(":") ? [ticket.table_id] : []}
+            zoom
+          />
+        </div>
+      )}
     </article>
   );
 }

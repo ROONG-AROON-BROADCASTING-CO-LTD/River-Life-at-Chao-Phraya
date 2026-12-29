@@ -127,6 +127,12 @@ export const zoneLabel = (zone: Zone, language: "th" | "en") =>
       ] || zone.name
     : zone.name;
 const englishApiMessages: Record<string, string> = {
+  "กรุณาตรวจสอบวัน เวลา ท่าเรือ หมายเลขโต๊ะ ที่นั่ง ราคา ตำแหน่ง X/Y และเมนูเสริม พร้อมรับรองข้อมูลก่อนเปิดรับจอง":
+    "Please check the dates, times, pier, table numbers, seats, prices, X/Y positions and extras, and tick “Details verified” before publishing.",
+  "กรุณาตรวจสอบชื่อเทมเพลต (ไม่เกิน 80 ตัวอักษร) และผังโต๊ะ (1–150 โต๊ะ รหัสไม่ซ้ำ อยู่ในขอบเขตผัง)":
+    "Check the template name (up to 80 characters) and the tables (1–150 tables, unique numbers, inside the plan area, 2 or 4 seats, a price on every table).",
+  "มีเทมเพลตชื่อนี้อยู่แล้ว": "A template with this name already exists.",
+  "ไม่พบเทมเพลต": "Template not found.",
   "ระบบไม่พร้อม กรุณาลองใหม่": "Service unavailable. Please try again.",
   ไม่พบรายการ: "Booking not found.",
   "ข้อมูลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง":
@@ -196,7 +202,9 @@ export async function api<T>(
     if (localStorage.getItem("riverlife.language") === "en") {
       message =
         englishApiMessages[message] ||
-        (/[ก-๙]/.test(message) ? "Request failed. Please try again." : message);
+        (/[ก-๙]/.test(message)
+          ? `Request failed (HTTP ${r.status}). The server said: ${message}`
+          : message);
     }
     throw new ApiError(message, r.status);
   }
